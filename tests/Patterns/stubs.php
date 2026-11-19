@@ -93,6 +93,16 @@ if (!function_exists('aif_turnstile_site_key')) {
     }
 }
 
+if (!function_exists('aif_turnstile_widget')) {
+    /** A widget holding only the site key; the real markup is tested in tests/Turnstile. */
+    function aif_turnstile_widget(bool $switchable = false, bool $interaction_only = false): string
+    {
+        $site_key = aif_turnstile_site_key($switchable);
+
+        return '' === $site_key ? '' : '<div class="cf-turnstile" data-sitekey="' . $site_key . '"></div>';
+    }
+}
+
 if (!function_exists('is_admin')) {
     function is_admin(): bool
     {
