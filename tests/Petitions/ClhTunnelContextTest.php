@@ -190,6 +190,25 @@ final class ClhTunnelContextTest extends TestCase
     }
 
     /**
+     * An expired petition stays in the campaign grid but is no longer a tunnel
+     * step: it is left out of the step count, the progress and the next petition.
+     */
+    public function testExpiredPetitionStaysInGridButIsNotATunnelStep(): void
+    {
+        $GLOBALS['__phpunit_acf_field_values'][103]['date_de_fin'] = '2020-01-01';
+        $_COOKIE['clh_tunnel_active'] = '1';
+        $_COOKIE['clh_signed_petition_102'] = '1';
+        $_COOKIE['clh_signed_petition_103'] = '1';
+
+        $context = amnesty_get_clh_tunnel_context($this->tunnelPage());
+
+        self::assertSame([101, 102, 103], array_column($context['selected_posts'], 'id'));
+        self::assertSame(2, $context['total_steps']);
+        self::assertSame(1, $context['signed_count']);
+        self::assertSame(101, $context['next_petition']['id'] ?? null);
+    }
+
+    /**
      * One run per petition: a tunnel ignoring the parameter would pick each one at
      * random, and pass all three runs once in 27.
      */

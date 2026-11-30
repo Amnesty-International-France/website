@@ -32,7 +32,7 @@ if (empty($list_petitions_clh)) {
 
 $selected_posts = $context['selected_posts'];
 $signed_count = $context['signed_count'];
-$total_steps = min(10, count($list_petitions_clh));
+$total_steps = $context['total_steps'];
 $next_petition = $context['next_petition'];
 $show_final_screen = $next_petition === null;
 // Once the visitor has passed Turnstile, the tunnel forms submit without a new check.
