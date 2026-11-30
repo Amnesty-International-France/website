@@ -69,7 +69,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
 ?>
 
 	<header class="wp-block-group article-header is-layout-flow wp-block-group-is-layout-flow">
-		<h1 class="aif-mb1w">Mon espace Don</h1>
+		<h1 class="aif-mb1w">Mon Espace</h1>
 	</header>
 	<section class="aif-container--form">
 		<h2>Modifier mon mot de passe</h2>
