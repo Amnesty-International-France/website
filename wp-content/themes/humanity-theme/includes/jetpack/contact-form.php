@@ -99,6 +99,7 @@ add_filter('wp_mail', function ($args) {
         'Vos dons, votre adhésion, votre abonnement à la Chronique' => 'smd@amnesty.fr',
         'Un problème de connexion' => 'smd@amnesty.fr',
         "L\'engagement militant pour agir avec nous" => 'mobilisation@amnesty.fr',
+        'Les recrutements / stages' => 'rh@amnesty.fr',
     ];
 
     if (array_key_exists($selected, $map)) {
