@@ -13,8 +13,9 @@ function amnesty_newsletter_internal_link_url(object $post, array $utm_params): 
 {
     if ($post->post_type === 'petition') {
         $code_origine_nl = get_field('reserved_codeorigine', $post->ID);
+        $code_origine_nl = is_string($code_origine_nl) ? trim($code_origine_nl) : '';
 
-        if (is_string($code_origine_nl) && $code_origine_nl !== '') {
+        if ($code_origine_nl !== '') {
             $utm_params['reserved_originecode'] = rawurlencode($code_origine_nl);
         }
     }

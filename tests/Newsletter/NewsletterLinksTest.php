@@ -56,6 +56,16 @@ final class NewsletterLinksTest extends TestCase
             '',
             self::PERMALINK . self::UTM_QUERY,
         ];
+        yield 'code origine NL is trimmed' => [
+            'petition',
+            ' 26B11EN794 ',
+            self::PERMALINK . self::UTM_QUERY . '&reserved_originecode=26B11EN794',
+        ];
+        yield 'blank code origine NL' => [
+            'petition',
+            '   ',
+            self::PERMALINK . self::UTM_QUERY,
+        ];
         yield 'code origine NL is URL-encoded' => [
             'petition',
             '26B&11 EN#794',
