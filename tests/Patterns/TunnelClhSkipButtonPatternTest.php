@@ -28,6 +28,7 @@ final class TunnelClhSkipButtonPatternTest extends TestCase
             'list_petitions_clh' => [(object) ['ID' => 101]],
             'selected_posts' => [],
             'signed_count' => 0,
+            'total_steps' => 1,
             'next_petition' => [
                 'id' => 101,
                 'slug' => 'liberez-ahmed',
