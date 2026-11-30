@@ -16,8 +16,15 @@ final class CreatePetitionTest extends TestCase
     private const POST_ID = 555;
     private const SFID = 'a0X1o00000AbCdEFGH';
 
+    private string $errorLog;
+
+    private string|false $previousErrorLog;
+
     protected function setUp(): void
     {
+        // Sentry is not loaded in tests: Salesforce issues go to the PHP error log.
+        $this->errorLog = (string) tempnam(sys_get_temp_dir(), 'error-log');
+        $this->previousErrorLog = ini_set('error_log', $this->errorLog);
         $GLOBALS['__phpunit_posts'] = [];
         $GLOBALS['__phpunit_acf_field_values'] = [];
         $GLOBALS['__phpunit_post_terms'] = [];
@@ -27,6 +34,19 @@ final class CreatePetitionTest extends TestCase
         // only care about the payload sent (still recorded in ->calls).
         $GLOBALS['__phpunit_salesforce_data_response'] = false;
         $GLOBALS['__phpunit_salesforce_data_response_queue'] = [];
+    }
+
+    protected function tearDown(): void
+    {
+        ini_set('error_log', (string) $this->previousErrorLog);
+        if (is_file($this->errorLog)) {
+            unlink($this->errorLog);
+        }
+    }
+
+    private function errorLogContents(): string
+    {
+        return (string) file_get_contents($this->errorLog);
     }
 
     private static function publishedPetitionPost(string $title = 'Justice pour...', string $excerpt = 'Un résumé.'): void
@@ -393,6 +413,75 @@ final class CreatePetitionTest extends TestCase
         yield 'field still null' => [['Code_Newsletter__c' => null]];
         yield 'field not readable' => [['Ext_ID_Petition__c' => 'ext-999']];
         yield 'unexpected type' => [['Code_Newsletter__c' => ['26ABC']]];
+    }
+
+    #[DataProvider('newsletterCodeIssueProvider')]
+    public function testRefreshLogsWhyTheNewsletterCodeStaysEmpty(mixed $response, string $expected): void
+    {
+        self::publishedPetitionPost();
+        $GLOBALS['__phpunit_acf_field_values'][self::POST_ID] += ['sfid' => self::SFID, 'reserved_codeorigine' => ''];
+        $GLOBALS['__phpunit_salesforce_data_response'] = $response;
+
+        refresh_petition_newsletter_code(self::POST_ID);
+
+        $log = $this->errorLogContents();
+        self::assertStringContainsString($expected, $log);
+        self::assertStringContainsString('"post_id":' . self::POST_ID, $log);
+        self::assertStringContainsString('"salesforce_id":"' . self::SFID . '"', $log);
+    }
+
+    /**
+     * @return iterable<string, array{mixed, string}>
+     */
+    public static function newsletterCodeIssueProvider(): iterable
+    {
+        yield 'request failed' => [false, '[error] Salesforce petition read failed'];
+        yield 'Salesforce error' => [
+            [['errorCode' => 'NOT_FOUND', 'message' => 'The requested resource does not exist']],
+            '[error] Salesforce petition read failed {"post_id":555,"salesforce_id":"a0X1o00000AbCdEFGH","salesforce_errors":["NOT_FOUND"]}',
+        ];
+        yield 'field not readable' => [['Ext_ID_Petition__c' => 'ext-999'], '[warning] Code_Newsletter__c missing from the Salesforce response'];
+        yield 'unexpected type' => [['Code_Newsletter__c' => ['26ABC']], '[warning] Code_Newsletter__c is not a string'];
+        yield 'field still null' => [['Code_Newsletter__c' => null], '[info] Code_Newsletter__c still empty in Salesforce'];
+        yield 'field still empty' => [['Code_Newsletter__c' => ''], '[info] Code_Newsletter__c still empty in Salesforce'];
+    }
+
+    public function testRefreshLogsNothingWhenTheNewsletterCodeIsFound(): void
+    {
+        self::publishedPetitionPost();
+        $GLOBALS['__phpunit_acf_field_values'][self::POST_ID] += ['sfid' => self::SFID, 'reserved_codeorigine' => ''];
+        $GLOBALS['__phpunit_salesforce_data_response'] = ['Code_Newsletter__c' => '26ABC'];
+
+        refresh_petition_newsletter_code(self::POST_ID);
+
+        self::assertSame('', $this->errorLogContents());
+    }
+
+    public function testRefreshLogsTheExternalIdForPetitionsWithoutSalesforceId(): void
+    {
+        self::publishedPetitionPost();
+        $GLOBALS['__phpunit_acf_field_values'][self::POST_ID]['uidsf'] = 'ext-999';
+        $GLOBALS['__phpunit_salesforce_data_response'] = false;
+
+        refresh_petition_newsletter_code(self::POST_ID);
+
+        self::assertStringContainsString('"salesforce_external_id":"ext-999"', $this->errorLogContents());
+    }
+
+    public function testCreationLogsWhenTheNewsletterCodeIsMissingFromTheResponse(): void
+    {
+        self::publishedPetitionPost();
+        $GLOBALS['__phpunit_salesforce_data_response_queue'] = [
+            ['success' => true, 'id' => self::SFID],
+            ['Ext_ID_Petition__c' => 'ext-999', 'Code_defaut__c' => 'WEB'],
+        ];
+
+        create_petition(self::POST_ID);
+
+        self::assertStringContainsString(
+            '[warning] Code_Newsletter__c missing from the Salesforce response {"post_id":555,"salesforce_id":"' . self::SFID . '"}',
+            $this->errorLogContents(),
+        );
     }
 
     public function testRefreshRunsBeforeCreationSoANewPetitionIsReadOnce(): void

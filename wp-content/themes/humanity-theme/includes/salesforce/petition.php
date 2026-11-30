@@ -24,6 +24,89 @@ function get_salesforce_petition_by_ext_id(string $external_id)
     return get_salesforce_data(salesforce_petition_ext_id_url($external_id));
 }
 
+/**
+ * Returns the code origine NL of a Salesforce petition, or '' when there is none.
+ *
+ * Logs why the code is empty: a failed read, a field the API user cannot read and
+ * a code Salesforce has not generated yet all leave the same empty field.
+ *
+ * @param mixed $sf_obj  Response of get_salesforce_petition() or get_salesforce_petition_by_ext_id().
+ * @param array $context Identifies the petition in the log (post_id, salesforce_id or salesforce_external_id).
+ */
+function petition_newsletter_code_from_salesforce(mixed $sf_obj, array $context): string
+{
+    if (! is_array($sf_obj)) {
+        log_petition_salesforce_issue('error', 'Salesforce petition read failed', $context);
+        return '';
+    }
+
+    // Salesforce answers an error (NOT_FOUND, INVALID_SESSION_ID...) with a list of {errorCode, message}.
+    if (array_is_list($sf_obj)) {
+        $context['salesforce_errors'] = array_values(array_filter(array_map(
+            static fn ($error) => is_array($error) ? ($error['errorCode'] ?? null) : null,
+            $sf_obj
+        )));
+        log_petition_salesforce_issue('error', 'Salesforce petition read failed', $context);
+        return '';
+    }
+
+    // Salesforce returns every field the API user can read, null ones included.
+    if (! array_key_exists('Code_Newsletter__c', $sf_obj)) {
+        log_petition_salesforce_issue('warning', 'Code_Newsletter__c missing from the Salesforce response', $context);
+        return '';
+    }
+
+    $code = $sf_obj['Code_Newsletter__c'];
+
+    if ($code === null || $code === '') {
+        log_petition_salesforce_issue('info', 'Code_Newsletter__c still empty in Salesforce', $context);
+        return '';
+    }
+
+    if (! is_string($code)) {
+        log_petition_salesforce_issue('warning', 'Code_Newsletter__c is not a string', $context);
+        return '';
+    }
+
+    return $code;
+}
+
+/**
+ * Sends a Salesforce issue met on a petition to Sentry when it is configured,
+ * otherwise to the PHP error log.
+ *
+ * 'info' issues only go to the error log: they are expected, and repeat on every
+ * save of the petition.
+ *
+ * @param string $level 'error', 'warning' or 'info'.
+ */
+function log_petition_salesforce_issue(string $level, string $message, array $context): void
+{
+    $sentry_enabled = $level !== 'info'
+        && defined('WP_SENTRY_PHP_DSN')
+        && ! empty(WP_SENTRY_PHP_DSN)
+        && function_exists('Sentry\\withScope')
+        && function_exists('Sentry\\captureMessage')
+        && class_exists('Sentry\\Severity');
+
+    if ($sentry_enabled) {
+        call_user_func('Sentry\\withScope', function ($scope) use ($level, $message, $context) {
+            $scope->setContext('salesforce', $context);
+            $severity_class = 'Sentry\\Severity';
+            $severity = $level === 'error' ? $severity_class::error() : $severity_class::warning();
+            call_user_func('Sentry\\captureMessage', $message, $severity);
+        });
+
+        return;
+    }
+
+    $encoded_context = function_exists('wp_json_encode')
+        ? wp_json_encode($context)
+        : json_encode($context);
+
+    error_log(sprintf('[%s] %s %s', $level, $message, $encoded_context ?: '{}'));
+}
+
 function post_salesforce_petition(array $data): string|false
 {
     $url = 'services/data/v57.0/sobjects/Petition__c/';

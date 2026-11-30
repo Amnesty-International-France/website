@@ -40,7 +40,11 @@ function create_petition(int $post_id)
         if ($sf_obj !== false) {
             update_field('uidsf', $sf_obj['Ext_ID_Petition__c'], $post_id);
             update_field('code_origine', $sf_obj['Code_defaut__c'], $post_id);
-            update_field('reserved_codeorigine', $sf_obj['Code_Newsletter__c'] ?? '', $post_id);
+            update_field(
+                'reserved_codeorigine',
+                petition_newsletter_code_from_salesforce($sf_obj, ['post_id' => $post_id, 'salesforce_id' => $response]),
+                $post_id
+            );
         }
     }
 }
@@ -76,15 +80,17 @@ function refresh_petition_newsletter_code($post_id)
 
     if (is_salesforce_id($sfid)) {
         $sf_obj = get_salesforce_petition($sfid);
+        $context = ['post_id' => $post_id, 'salesforce_id' => $sfid];
     } elseif ($ext_id !== '') {
         $sf_obj = get_salesforce_petition_by_ext_id($ext_id);
+        $context = ['post_id' => $post_id, 'salesforce_external_id' => $ext_id];
     } else {
         return;
     }
 
-    $code = is_array($sf_obj) ? ($sf_obj['Code_Newsletter__c'] ?? '') : '';
+    $code = petition_newsletter_code_from_salesforce($sf_obj, $context);
 
-    if (is_string($code) && $code !== '') {
+    if ($code !== '') {
         update_field('reserved_codeorigine', $code, $post_id);
     }
 }
