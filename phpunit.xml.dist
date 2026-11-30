@@ -50,5 +50,8 @@
         <testsuite name="Turnstile">
             <directory>tests/Turnstile</directory>
         </testsuite>
+        <testsuite name="Forms">
+            <directory>tests/Forms</directory>
+        </testsuite>
     </testsuites>
 </phpunit>
