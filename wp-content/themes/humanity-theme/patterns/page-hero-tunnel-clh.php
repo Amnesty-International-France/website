@@ -14,7 +14,7 @@ $page_title         = get_the_title();
 $over_title = get_field('sur-titre', get_the_ID()) ?? '';
 $clh_tunnel_context = function_exists('amnesty_get_clh_tunnel_context') ? amnesty_get_clh_tunnel_context() : [];
 $clh_signed_count = (int) ($clh_tunnel_context['signed_count'] ?? 0);
-$clh_total_steps = min(10, count($clh_tunnel_context['list_petitions_clh'] ?? []));
+$clh_total_steps = $clh_tunnel_context['total_steps'] ?? 0;
 $is_clh_tunnel_thanks_request = function_exists('amnesty_is_clh_tunnel_thanks_request') && amnesty_is_clh_tunnel_thanks_request();
 
 ?>

@@ -792,18 +792,18 @@ function amnesty_get_clh_tunnel_context(?WP_Post $post = null): array
         ];
     }
 
-    $signed_count = count(array_filter($selected_posts, fn ($petition) => $petition['already_signed'] === true));
+    // Expired petitions stay in the campaign grid but no longer count as tunnel steps.
+    $active_posts = array_filter($selected_posts, static fn ($petition) => $petition['active']);
+    $total_steps = min(10, count($active_posts));
+    $signed_count = count(array_filter($active_posts, static fn ($petition) => $petition['already_signed']));
     $not_signed = array_filter(
-        $selected_posts,
-        static fn ($petition) =>
-        $petition['already_signed'] === false &&
-        $petition['already_skipped'] === false &&
-        $petition['active'] === true
+        $active_posts,
+        static fn ($petition) => !$petition['already_signed'] && !$petition['already_skipped']
     );
 
     $next_petition = null;
 
-    if ($signed_count < 10 && !empty($not_signed)) {
+    if ($signed_count < $total_steps && !empty($not_signed)) {
         // Read-only choice, matched against eligible campaign petitions by the selector.
         $next_petition = amnesty_select_clh_tunnel_petition($not_signed, $_GET['clh_petition'] ?? null);
     }
@@ -814,6 +814,7 @@ function amnesty_get_clh_tunnel_context(?WP_Post $post = null): array
         'list_petitions_clh' => $list_petitions_clh,
         'selected_posts' => $selected_posts,
         'signed_count' => $signed_count,
+        'total_steps' => $total_steps,
         'not_signed' => $not_signed,
         'next_petition' => $next_petition,
     ];
