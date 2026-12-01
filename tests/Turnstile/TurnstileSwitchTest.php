@@ -11,7 +11,8 @@ use PHPUnit\Framework\TestCase;
  * TURNSTILE_ENABLED=0 switches Turnstile off on the switchable forms only: they are
  * accepted without a token and get no site key. The other forms keep Turnstile.
  *
- * Other suites stub verify_turnstile() and aif_turnstile_site_key(), so each test
+ * Other suites stub verify_turnstile(), aif_turnstile_site_key() and
+ * aif_turnstile_widget(), so each test
  * runs in its own process to load the real functions.
  */
 #[RunTestsInSeparateProcesses]
@@ -54,6 +55,7 @@ final class TurnstileSwitchTest extends TestCase
             $GLOBALS['__phpunit_enqueued_scripts'][] = $handle;
         }
 
+        require_once dirname(__DIR__) . '/DonorSpace/escaping-stubs.php';
         require_once dirname(__DIR__, 2) . '/wp-content/themes/humanity-theme/includes/features/turnstile.php';
 
         putenv('TURNSTILE_SITE_KEY=' . self::SITE_KEY);
@@ -94,6 +96,55 @@ final class TurnstileSwitchTest extends TestCase
         self::assertTrue(aif_turnstile_enabled(switchable: false));
         self::assertSame(self::SITE_KEY, aif_turnstile_site_key());
         self::assertSame('missing-input-response', verify_turnstile());
+    }
+
+    public function testDisabledTurnstileRendersNoWidgetOnSwitchableForm(): void
+    {
+        putenv('TURNSTILE_ENABLED=0');
+
+        self::assertSame('', aif_turnstile_widget(switchable: true));
+        self::assertSame('', aif_turnstile_widget(switchable: true, interaction_only: true));
+        self::assertStringContainsString('class="cf-turnstile"', aif_turnstile_widget());
+    }
+
+    public function testNoWidgetWithoutSiteKey(): void
+    {
+        putenv('TURNSTILE_SITE_KEY');
+
+        self::assertSame('', aif_turnstile_widget());
+        self::assertSame('', aif_turnstile_widget(interaction_only: true));
+    }
+
+    #[DataProvider('widgetCases')]
+    public function testEnabledTurnstileRendersItsWidget(bool $switchable, bool $interactionOnly, ?string $expectedAppearance): void
+    {
+        putenv('TURNSTILE_ENABLED');
+        putenv('TURNSTILE_SITE_KEY=key"><script>');
+
+        $document = new DOMDocument();
+        $document->loadHTML(aif_turnstile_widget($switchable, $interactionOnly), LIBXML_NOERROR);
+        $widgets = (new DOMXPath($document))->query('//div[@class="cf-turnstile"]');
+
+        self::assertSame(1, $widgets->length);
+        $widget = $widgets->item(0);
+        self::assertInstanceOf(DOMElement::class, $widget);
+        self::assertSame('key"><script>', $widget->getAttribute('data-sitekey'));
+        self::assertSame('aifTurnstileSuccess', $widget->getAttribute('data-callback'));
+        foreach (['data-error-callback', 'data-expired-callback', 'data-timeout-callback', 'data-unsupported-callback'] as $failure) {
+            self::assertSame('aifTurnstileFailure', $widget->getAttribute($failure), $failure);
+        }
+        self::assertSame($expectedAppearance, $widget->hasAttribute('data-appearance') ? $widget->getAttribute('data-appearance') : null);
+    }
+
+    /**
+     * @return iterable<string, array{bool, bool, ?string}>
+     */
+    public static function widgetCases(): iterable
+    {
+        yield 'always visible' => [false, false, null];
+        yield 'shown only when an interaction is needed' => [false, true, 'interaction-only'];
+        yield 'switchable form' => [true, false, null];
+        yield 'switchable form, shown only when an interaction is needed' => [true, true, 'interaction-only'];
     }
 
     public function testDisabledTurnstileStillLoadsTheScriptForOtherForms(): void

@@ -39,6 +39,32 @@ function aif_turnstile_secret_key(): string
     return (string) getenv('TURNSTILE_SECRET_KEY');
 }
 
+/**
+ * Markup of a Turnstile widget for a protected form, or '' when Turnstile is off
+ * for the form.
+ *
+ * Declared as auto-escaped in phpcs.xml: the site key is its only variable part.
+ *
+ * @param bool $switchable       whether the form follows TURNSTILE_ENABLED
+ * @param bool $interaction_only show the widget only when Cloudflare needs an interaction
+ */
+function aif_turnstile_widget(bool $switchable = false, bool $interaction_only = false): string
+{
+    $site_key = aif_turnstile_site_key($switchable);
+
+    if ('' === $site_key) {
+        return '';
+    }
+
+    return sprintf(
+        '<div class="cf-turnstile" data-callback="aifTurnstileSuccess" data-error-callback="aifTurnstileFailure"%s'
+        . ' data-expired-callback="aifTurnstileFailure" data-timeout-callback="aifTurnstileFailure"'
+        . ' data-unsupported-callback="aifTurnstileFailure" data-sitekey="%s"></div>',
+        $interaction_only ? ' data-appearance="interaction-only"' : '',
+        esc_attr($site_key)
+    );
+}
+
 add_action('wp_enqueue_scripts', function () {
     if (!aif_turnstile_site_key()) {
         return;

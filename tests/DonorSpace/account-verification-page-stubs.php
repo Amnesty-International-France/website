@@ -102,6 +102,14 @@ function aif_turnstile_site_key(bool $switchable = false): string
     return $switchable && false === ($GLOBALS['__phpunit_turnstile_enabled'] ?? true) ? '' : 'site-key';
 }
 
+/** A widget holding only the site key; the real markup is tested in tests/Turnstile. */
+function aif_turnstile_widget(bool $switchable = false, bool $interaction_only = false): string
+{
+    $site_key = aif_turnstile_site_key($switchable);
+
+    return '' === $site_key ? '' : '<div class="cf-turnstile" data-sitekey="' . $site_key . '"></div>';
+}
+
 function verify_turnstile(bool $switchable = false): ?string
 {
     $GLOBALS['__phpunit_turnstile_switchable'][] = $switchable;
