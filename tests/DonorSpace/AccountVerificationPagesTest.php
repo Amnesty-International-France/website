@@ -139,7 +139,10 @@ final class AccountVerificationPagesTest extends TestCase
         $html = $this->render('page-verifier-votre-email.php', ['user' => self::EMAIL], ['form_action' => '2FA_send_code']);
 
         self::assertStringContainsString(self::RESEND_ANSWER, $html);
-        self::assertStringNotContainsString('Ce compte ne permet pas d\'accéder à l\'Espace Don.', $html);
+
+        // Regression guard: only the login page shows this message. Shown here, it would tell a non-subscriber account apart from a donor.
+        self::assertStringNotContainsString('Ce compte ne permet pas d\'accéder à la rubrique Mes dons.', $html);
+
         self::assertStringNotContainsString('Vous semblez déjà avoir un compte', $html);
         self::assertStringNotContainsString("href='https://wordpress.example.test/connectez-vous/'", $html);
         self::assertStringNotContainsString('Votre compte n\'existe pas', $html);
@@ -603,5 +606,27 @@ final class AccountVerificationPagesTest extends TestCase
         $html = $this->render('page-connectez-vous.php', [], ['email' => self::EMAIL, 'password' => 'password']);
 
         self::assertContains($verification . '?user=donor%2Btag%40example.test', link_hrefs(parse_html($html)));
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, string>}>
+     */
+    public static function pagesTitledMonEspace(): iterable
+    {
+        yield 'account creation' => ['page-creer-votre-compte.php', []];
+        yield 'email verification' => ['page-verifier-votre-email.php', ['user' => self::EMAIL]];
+        yield 'forgotten password' => ['page-mot-de-passe-oublie.php', []];
+        yield 'password change' => ['page-modifier-mon-mot-de-passe.php', ['user' => self::EMAIL, 'token' => 'token']];
+    }
+
+    /**
+     * @param array<string, string> $get
+     */
+    #[DataProvider('pagesTitledMonEspace')]
+    public function testPageIsTitledMonEspace(string $page, array $get): void
+    {
+        $html = $this->render($page, $get, [], 'GET');
+
+        self::assertSame(1, parse_html($html)->query('//h1[normalize-space()="Mon Espace"]')->length);
     }
 }
