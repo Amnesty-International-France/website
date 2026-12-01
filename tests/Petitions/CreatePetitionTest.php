@@ -210,9 +210,19 @@ final class CreatePetitionTest extends TestCase
 
         // CA-426-02: Name keeps the first 80 chars, the long title gets the whole title.
         yield 'over 80 chars' => [
-            str_repeat('a', 79) . '  reste du titre, bien au-delà des 80 caractères',
-            str_repeat('a', 79),
+            str_repeat('a', 80) . ' reste du titre, bien au-delà des 80 caractères',
+            str_repeat('a', 80),
         ];
+    }
+
+    public function testLongTitleIsCutAt255CharsForItsSalesforceField(): void
+    {
+        // Libelle_long__c is a Text(255) field in Salesforce.
+        self::publishedPetitionPost(str_repeat('é', 260));
+
+        create_petition(self::POST_ID);
+
+        self::assertSame(str_repeat('é', 255), self::salesforceCalls()[0]['params']['Libelle_long__c']);
     }
 
     public function testLongTitleIsNotSentWhenOnlyTheEndDateIsUpdated(): void
