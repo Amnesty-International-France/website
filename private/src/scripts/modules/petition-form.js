@@ -1,4 +1,5 @@
 import { isValidEmail } from './newsletter';
+import { getOriginCode } from './origin-code';
 
 // `type="email"` accepts addresses the server rejects (`a@b`): block the common cases with
 // the server's message. The regex is looser than `is_email()`, so the server stays the
@@ -292,12 +293,14 @@ export const clearSignatureStatusFromUrl = () => {
   window.history.replaceState(window.history.state, '', url);
 };
 
+// Petition page form and CLH tunnel forms. The tunnel skip form is not a signature.
+const SIGNATURE_FORMS =
+  '.signature-petition-form, .tunnel-clh-sign-form, .tunnel-clh-sign-form-anonymous';
+
 export const submitCodeOrigine = () => {
-  document.querySelectorAll('.signature-petition-form').forEach((form) => {
+  document.querySelectorAll(SIGNATURE_FORMS).forEach((form) => {
     form.addEventListener('submit', () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const codeOrigineValue =
-        urlParams.get('reserved_originecode') ?? urlParams.get('code_origine');
+      const codeOrigineValue = getOriginCode();
 
       if (codeOrigineValue && !form.querySelector('input[name="code_origine"]')) {
         const hiddenInput = document.createElement('input');

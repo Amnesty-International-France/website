@@ -3,9 +3,11 @@ import {
   clearSignatureStatusFromUrl,
   initTunnelClhForm,
   scrollToTunnelClhPetition,
+  submitCodeOrigine,
   toggleFullFormPetition,
 } from '../../../src/scripts/modules/petition-form';
 import initTurnstileForms, { destroyTurnstileForms } from '../../../src/scripts/modules/turnstile';
+import { ORIGIN_CODE_STORAGE_KEY } from '../../../src/scripts/modules/origin-code';
 
 // Rendered by the email input pattern (petition-form-fields.php).
 const INVALID_EMAIL_MESSAGE = 'Adresse email invalide.';
@@ -365,5 +367,83 @@ describe('clearSignatureStatusFromUrl', () => {
 
     expect(replaceState).not.toHaveBeenCalled();
     replaceState.mockRestore();
+  });
+});
+
+describe('submitCodeOrigine', () => {
+  const visit = (url) => window.history.replaceState(null, '', url);
+
+  const submit = (form) => form.dispatchEvent(new Event('submit', { cancelable: true }));
+
+  const postedCode = (form) => form.querySelector('input[name="code_origine"]')?.value ?? null;
+
+  beforeEach(() => {
+    window.sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    visit('/');
+    document.body.innerHTML = '';
+  });
+
+  it('sends the code of the petition page URL', () => {
+    document.body.innerHTML = '<form class="signature-petition-form"></form>';
+    visit('/petitions/une-petition/?reserved_originecode=HERE');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+
+    expect(postedCode(form)).toBe('HERE');
+  });
+
+  it.each(['signature-petition-form', 'tunnel-clh-sign-form', 'tunnel-clh-sign-form-anonymous'])(
+    'sends the code kept since the landing page with a %s signature',
+    (className) => {
+      window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, '26BJPE1ALL');
+      document.body.innerHTML = `<form class="${className}"></form>`;
+      visit('/changez-leur-histoire/campagne/');
+      const form = document.querySelector('form');
+
+      submitCodeOrigine();
+      submit(form);
+
+      expect(postedCode(form)).toBe('26BJPE1ALL');
+    },
+  );
+
+  it('sends no code without one in the URL or kept', () => {
+    document.body.innerHTML = '<form class="signature-petition-form"></form>';
+    visit('/petitions/une-petition/');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+
+    expect(postedCode(form)).toBeNull();
+  });
+
+  it('does not add the code to the tunnel skip form', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, '26BJPE1ALL');
+    document.body.innerHTML = '<form class="tunnel-clh-skip-form"></form>';
+    visit('/changez-leur-histoire/campagne/');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+
+    expect(postedCode(form)).toBeNull();
+  });
+
+  it('adds the code only once when the form is submitted again', () => {
+    document.body.innerHTML = '<form class="signature-petition-form"></form>';
+    visit('/petitions/une-petition/?reserved_originecode=HERE');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+    submit(form);
+
+    expect(form.querySelectorAll('input[name="code_origine"]')).toHaveLength(1);
   });
 });
