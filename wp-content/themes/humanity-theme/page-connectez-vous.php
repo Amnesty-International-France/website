@@ -48,7 +48,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
             aif_register_failed_login_from_ip();
             $error_message = 'Mauvais email ou mot de passe';
         } elseif (!aif_is_subscriber($stored_user)) {
-            $error_message = "Ce compte ne permet pas d'accéder à l'Espace Don.";
+            $error_message = "Ce compte ne permet pas d'accéder à la rubrique Mes dons.";
         } else {
             // Staff accounts are verified by administrators; only subscribers
             // use the self-registration email verification flow.
@@ -104,7 +104,7 @@ $image_url = get_template_directory_uri() . '/assets/images/login-background.png
 <main class="aif-login-page">
 	<div class="login-form-container">
 		<div class="login-form-header">
-			<span class="login-form-title">Mon espace</span>
+			<span class="login-form-title">Mon Espace</span>
 			<div class="login-form-logo">
 				<?php
                 if (function_exists('amnesty_logo')) {

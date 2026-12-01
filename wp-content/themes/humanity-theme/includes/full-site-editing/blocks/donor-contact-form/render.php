@@ -9,7 +9,7 @@ function render_donor_contact_form_block(): string
         $post_id = is_preview() ? get_queried_object_id() : get_the_ID();
         $can_preview = $post_id ? current_user_can('edit_post', $post_id) : current_user_can('edit_posts');
 
-        return $can_preview ? '<section class="aif-container--form"><h1>Nous contacter</h1><p>Le formulaire est disponible dans votre espace donateur.</p></section>' : '';
+        return $can_preview ? '<section class="aif-container--form"><h1>Nous contacter</h1><p>Le formulaire est disponible dans la rubrique Mes dons.</p></section>' : '';
     }
 
     if (null === aif_get_donor_contact_form_member()) {

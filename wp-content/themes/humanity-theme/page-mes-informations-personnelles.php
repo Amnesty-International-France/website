@@ -149,7 +149,7 @@ if (checkKeys($requiredFields, $_POST) && isset($_SERVER['REQUEST_METHOD']) && $
     ], get_permalink(get_page_by_path('nous-contacter'))));
 aif_include_partial('info-message', [
     'id' => 'email-help-message',
-    'content' => "Votre email sert d’identifiant pour votre compte Espace donateur. Pour le modifier, <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>."]); ?>
+    'content' => "Votre email sert d’identifiant pour votre compte Mon Espace. Pour le modifier, <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>."]); ?>
 
 				<fieldset class="aif-flex aif-fieldset">
 					<legend class="aif-fieldset__legend">Civilité (obligatoire)<legend>

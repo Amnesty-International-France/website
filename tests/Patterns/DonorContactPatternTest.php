@@ -387,7 +387,7 @@ final class DonorContactPatternTest extends TestCase
         aif_handle_donor_contact_form();
         $html = render_donor_contact_form_block();
 
-        self::assertStringContainsString('Le formulaire est disponible dans votre espace donateur.', $html);
+        self::assertStringContainsString('Le formulaire est disponible dans la rubrique Mes dons.', $html);
         self::assertStringNotContainsString('<form', $html);
         self::assertSame([], $GLOBALS['__phpunit_wp_remote_calls']);
         self::assertSame([], $GLOBALS['__phpunit_sent_mails']);
