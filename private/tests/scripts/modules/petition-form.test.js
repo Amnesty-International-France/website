@@ -299,7 +299,10 @@ describe('scrollToTunnelClhPetition', () => {
     document.body.innerHTML = '<input id="email"><div id="tunnel-clh-petition"></div>';
     scrollIntoView = vi.fn();
     document.getElementById('tunnel-clh-petition').scrollIntoView = scrollIntoView;
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    );
   });
 
   afterEach(() => {
@@ -433,6 +436,40 @@ describe('submitCodeOrigine', () => {
     submit(form);
 
     expect(postedCode(form)).toBeNull();
+  });
+
+  it('sends the code kept at the time of the attempt when the form is submitted again', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'FIRST');
+    document.body.innerHTML = '<form class="signature-petition-form"></form>';
+    visit('/petitions/une-petition/');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'SECOND');
+    submit(form);
+
+    expect(form.querySelectorAll('input[name="code_origine"]')).toHaveLength(1);
+    expect(postedCode(form)).toBe('SECOND');
+
+    window.sessionStorage.clear();
+    submit(form);
+
+    expect(postedCode(form)).toBeNull();
+  });
+
+  it('leaves a code rendered with the form unchanged', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'KEPT');
+    document.body.innerHTML =
+      '<form class="signature-petition-form"><input type="hidden" name="code_origine" value="FORM"></form>';
+    visit('/petitions/une-petition/');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+
+    expect(form.querySelectorAll('input[name="code_origine"]')).toHaveLength(1);
+    expect(postedCode(form)).toBe('FORM');
   });
 
   it('adds the code only once when the form is submitted again', () => {

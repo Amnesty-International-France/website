@@ -908,7 +908,8 @@ add_action('template_redirect', 'amnesty_handle_petition_skip', 5);
 
 /**
  * A visitor can land on the tunnel itself with an origin code in the URL. The tunnel page is
- * never cached, so the code is kept from here for the tunnel signatures (AIF-450).
+ * never cached, so the code is kept from here for the tunnel signatures, as a fallback to the
+ * code kept by the browser (AIF-450).
  */
 function amnesty_keep_clh_origin_code_from_tunnel_url(): void
 {

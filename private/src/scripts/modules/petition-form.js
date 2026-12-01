@@ -300,15 +300,28 @@ const SIGNATURE_FORMS =
 export const submitCodeOrigine = () => {
   document.querySelectorAll(SIGNATURE_FORMS).forEach((form) => {
     form.addEventListener('submit', () => {
+      const existingInput = form.querySelector('input[name="code_origine"]');
+      // A code rendered with the form is left as is.
+      if (existingInput && !existingInput.hasAttribute('data-origin-code')) return;
+
+      // Read at each attempt: an earlier attempt may have been cancelled, or the page restored
+      // from the back-forward cache after a new code was received in this tab.
       const codeOrigineValue = getOriginCode();
 
-      if (codeOrigineValue && !form.querySelector('input[name="code_origine"]')) {
-        const hiddenInput = document.createElement('input');
+      if (!codeOrigineValue) {
+        existingInput?.remove();
+        return;
+      }
+
+      let hiddenInput = existingInput;
+      if (!hiddenInput) {
+        hiddenInput = document.createElement('input');
         hiddenInput.type = 'hidden';
         hiddenInput.name = 'code_origine';
-        hiddenInput.value = codeOrigineValue;
+        hiddenInput.setAttribute('data-origin-code', '');
         form.appendChild(hiddenInput);
       }
+      hiddenInput.value = codeOrigineValue;
     });
   });
 };

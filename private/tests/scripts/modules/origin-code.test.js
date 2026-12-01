@@ -70,6 +70,22 @@ describe('origin code kept along the visit', () => {
     expect(getOriginCode()).toBeNull();
   });
 
+  it('keeps a code trimmed of its spaces, up to 50 characters', () => {
+    const longest = 'A'.repeat(50);
+    visit(`/?reserved_originecode=%20${longest}%20`);
+    keepOriginCodeFromUrl();
+    visit('/petitions/une-petition/');
+
+    expect(getOriginCode()).toBe(longest);
+  });
+
+  it('does not keep a code longer than 50 characters', () => {
+    visit(`/?reserved_originecode=${'A'.repeat(51)}`);
+    keepOriginCodeFromUrl();
+
+    expect(window.sessionStorage.getItem(ORIGIN_CODE_STORAGE_KEY)).toBeNull();
+  });
+
   it('ignores a malformed kept code', () => {
     window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'not valid');
     visit('/petitions/une-petition/');
