@@ -176,6 +176,43 @@ You may need to execute `corepack enable` before (use `sudo corepack enable` if 
 Each environment holds the SSH secrets (`*_SSH_USER`, `*_SSH_KEY`, `*_SSH_HOST`) used
 to reach the Infomaniak server.
 
+### Releasing `main` to `prod`
+
+A release is a PR from `main` to `prod`, titled `MEP du DD/MM/YYYY`. Merge it with
+« Create a merge commit »: a squash creates a commit that exists only on `prod`, so
+`prod` is no longer an ancestor of `main` and the next release PR can conflict.
+
+Merging into `prod` deploys within about a minute, with no approval step, and runs
+`wp update-db-schema` and a Cloudflare purge. Merge when someone can check prod right
+after.
+
+Merge it only when every ticket with changes on `main` that are not on `prod` is in
+« Ready to MEP » on the TMA board, or past it (« À tester Prod » and later). Changes
+with no ticket, such as dependency updates, CI or configuration, count as ready once
+merged on `main`. List those changes with:
+
+```bash
+git fetch origin && git log --first-parent --oneline origin/prod..origin/main
+```
+
+#### When some tickets are not ready
+
+To ship the ready tickets without the others:
+
+1. Create a branch from `prod`, for example `hotfix/mep-YYYY-MM-DD-prod`.
+2. Cherry-pick the commits of the ready tickets from `main` with `git cherry-pick -x`.
+   A squash-merged PR has a single commit to pick; for a PR merged with a merge commit,
+   pick the merge itself with `git cherry-pick -x -m 1 <sha>`.
+3. Open a PR to `prod` listing the tickets and the cherry-picked PRs (example: #1374).
+   No CI runs on PRs to `prod`, so run the checks locally.
+4. Once merged, open a reverse PR from `prod` to `main`, titled `prod → main (YYYY-MM-DD)`
+   (example: #1375). Merge it with « Create a merge commit », so that `prod` stays an
+   ancestor of `main`. It changes no files, as the content is already on `main` under
+   other hashes.
+
+The cherry-picked commits then appear again in the next release PR, with no change to
+the code.
+
 ### PHPCS security sniffs
 
 The `php-checks` job of `ci.yml` runs `composer run lint:security`: the WordPress
