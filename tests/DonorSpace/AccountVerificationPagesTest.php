@@ -613,7 +613,9 @@ final class AccountVerificationPagesTest extends TestCase
      */
     public static function pagesTitledMonEspace(): iterable
     {
+        yield 'account creation' => ['page-creer-votre-compte.php', []];
         yield 'email verification' => ['page-verifier-votre-email.php', ['user' => self::EMAIL]];
+        yield 'forgotten password' => ['page-mot-de-passe-oublie.php', []];
         yield 'password change' => ['page-modifier-mon-mot-de-passe.php', ['user' => self::EMAIL, 'token' => 'token']];
     }
 

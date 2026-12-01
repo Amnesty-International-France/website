@@ -104,7 +104,7 @@ $image_url = get_template_directory_uri() . '/assets/images/login-background.png
 <main class="aif-login-page">
 	<div class="login-form-container">
 		<div class="login-form-header">
-			<span class="login-form-title">Mon espace</span>
+			<span class="login-form-title">Mon Espace</span>
 			<div class="login-form-logo">
 				<?php
                 if (function_exists('amnesty_logo')) {

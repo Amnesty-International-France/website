@@ -16,8 +16,8 @@
 		<?php amnesty_nav('main-menu-top'); ?>
 		<li class="menu-item">
 			<a href="/mon-espace" class="menu-item menu-user" aria-current="page" target="_blank" rel="noopener noreferrer">
-				<?php echo file_get_contents(get_template_directory() . '/assets/images/icon-lock.svg'); ?>
-				<span>Mon espace</span>
+				<?php echo file_get_contents(get_template_directory() . '/assets/images/icon-lock.svg'); /* phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG local du thème */ ?>
+				<span>Mon Espace</span>
 			</a>
 		</li>
 	</ul>
