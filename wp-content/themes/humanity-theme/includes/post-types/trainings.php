@@ -168,6 +168,18 @@ add_action('pre_get_posts', 'aif_formation_archive_query');
 const AIF_TRAININGS_PER_PAGE = 18;
 
 /**
+ * AIF-386: formats grouped under "Toutes les autoformations" in the catalogue
+ * Format filter, and used by the slider "Voir toutes les formations" link.
+ */
+const AIF_TRAINING_AUTOFORMATION_FORMATS = ['a-distance', 'autoformations-livrets'];
+
+/**
+ * AIF-386: "qlieu" value for "Toutes les autoformations". The slider link and the
+ * filter option must use this exact string, otherwise the filter shows no label.
+ */
+const AIF_TRAINING_AUTOFORMATIONS_FILTER = 'a-distance,autoformations-livrets';
+
+/**
  * Build the SQL query (and its prepared arguments) listing the training sessions
  * matching the current request filters (qperiod / qlieu / qcategories).
  *

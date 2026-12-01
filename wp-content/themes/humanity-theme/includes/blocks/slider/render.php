@@ -83,14 +83,35 @@ if (!function_exists('render_slider_block')) {
                     return $base_url;
                 }
 
-                $first_location = get_field('lieu', $post_ids[0], false);
-                for ($i = 1, $iMax = count($post_ids); $i < $iMax; $i++) {
-                    if (get_field('lieu', $post_ids[$i], false) !== $first_location) {
-                        return $base_url;
-                    }
-                }
+                // Raw ACF values (slugs), not labels: "lieu" returns labels by default.
+                $formats = array_values(array_unique(array_map(
+                    static fn (int $id): string => (string) get_field('lieu', $id, false),
+                    $post_ids
+                )));
 
-                return add_query_arg('qlieu', $first_location, $base_url);
+                $qlieu = training_slider_format_filter($formats);
+
+                return null === $qlieu ? $base_url : add_query_arg('qlieu', $qlieu, $base_url);
+            }
+        }
+
+        if (!function_exists('training_slider_format_filter')) {
+            /**
+             * AIF-386: value of the "qlieu" parameter for the slider "Voir toutes les formations" link.
+             *
+             * @param string[] $formats Distinct format slugs of the slider trainings
+             *                          (secretariat-national, region, a-distance, autoformations-livrets).
+             * @return string|null Comma-separated slugs for "qlieu", or null for an unfiltered catalogue.
+             */
+            function training_slider_format_filter(array $formats): ?string
+            {
+                if (1 === count($formats) && '' !== $formats[0]) {
+                    return $formats[0];
+                }
+                if ([] !== $formats && [] === array_diff($formats, AIF_TRAINING_AUTOFORMATION_FORMATS)) {
+                    return AIF_TRAINING_AUTOFORMATIONS_FILTER;
+                }
+                return null;
             }
         }
 
