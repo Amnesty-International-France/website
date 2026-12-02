@@ -91,7 +91,7 @@ if (!function_exists('render_slider_block')) {
 
                 $qlieu = training_slider_format_filter($formats);
 
-                return null === $qlieu ? $base_url : add_query_arg('qlieu', $qlieu, $base_url);
+                return null === $qlieu ? $base_url : esc_url(add_query_arg('qlieu', $qlieu, $base_url));
             }
         }
 
