@@ -47,7 +47,7 @@ describe('origin code kept along the CLH path', () => {
   it('replaces the kept code with a new code from the URL', () => {
     visit('/?reserved_originecode=FIRST');
     keepOriginCodeFromUrl();
-    visit('/actualites/?code_origine=SECOND');
+    visit('/petitions/une-petition-clh/?code_origine=SECOND');
     keepOriginCodeFromUrl();
     visit('/petitions/une-petition/');
 
