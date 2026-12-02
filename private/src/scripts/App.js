@@ -61,8 +61,10 @@ import StickyBar from './modules/clh-sticky-bar';
 import Counters from './modules/clh-counters';
 import Timeline from './modules/clh-timeline';
 import Presentation from './modules/clh-presentation';
+import { keepOriginCodeFromUrl } from './modules/origin-code';
 
 const App = () => {
+  keepOriginCodeFromUrl();
   browserDetector();
   popIn();
   languageSelector();

@@ -164,6 +164,37 @@ final class ClhPageTypeTrackingTest extends TestCase
         );
     }
 
+    public function testClhPagesGetTheClhBodyClass(): void
+    {
+        $this->onPage(self::CAMPAIGN_PAGE_ID);
+        self::assertSame(['page', 'is-clh-page'], aif_clh_body_class(['page']));
+
+        $GLOBALS['__phpunit_is_page'] = false;
+        $this->onPetition(self::PETITION_ID);
+        self::assertSame(['is-clh-page'], aif_clh_body_class([]));
+
+        $this->onTunnel([['already_signed' => false, 'already_skipped' => false]]);
+        self::assertSame(['is-clh-page'], aif_clh_body_class([]));
+    }
+
+    public function testOtherPagesDoNotGetTheClhBodyClass(): void
+    {
+        $this->onPage(11);
+        self::assertSame(['page'], aif_clh_body_class(['page']));
+
+        $GLOBALS['__phpunit_is_page'] = false;
+        $this->onPetition(12);
+        self::assertSame([], aif_clh_body_class([]));
+    }
+
+    public function testClhBodyClassIsHookedOnBodyClass(): void
+    {
+        self::assertContains(
+            'aif_clh_body_class',
+            $GLOBALS['__phpunit_registered_filters']['body_class'] ?? []
+        );
+    }
+
     private function onPage(int $page_id): void
     {
         $GLOBALS['__phpunit_is_page'] = true;

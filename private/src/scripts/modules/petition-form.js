@@ -1,4 +1,5 @@
 import { isValidEmail } from './newsletter';
+import { getOriginCode } from './origin-code';
 
 // `type="email"` accepts addresses the server rejects (`a@b`): block the common cases with
 // the server's message. The regex is looser than `is_email()`, so the server stays the
@@ -292,20 +293,35 @@ export const clearSignatureStatusFromUrl = () => {
   window.history.replaceState(window.history.state, '', url);
 };
 
-export const submitCodeOrigine = () => {
-  document.querySelectorAll('.signature-petition-form').forEach((form) => {
-    form.addEventListener('submit', () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const codeOrigineValue =
-        urlParams.get('reserved_originecode') ?? urlParams.get('code_origine');
+// Petition page form and CLH tunnel forms. The tunnel skip form is not a signature.
+const SIGNATURE_FORMS =
+  '.signature-petition-form, .tunnel-clh-sign-form, .tunnel-clh-sign-form-anonymous';
 
-      if (codeOrigineValue && !form.querySelector('input[name="code_origine"]')) {
-        const hiddenInput = document.createElement('input');
+export const submitCodeOrigine = () => {
+  document.querySelectorAll(SIGNATURE_FORMS).forEach((form) => {
+    form.addEventListener('submit', () => {
+      const existingInput = form.querySelector('input[name="code_origine"]');
+      // A code rendered with the form is left as is.
+      if (existingInput && !existingInput.hasAttribute('data-origin-code')) return;
+
+      // Read at each attempt: an earlier attempt may have been cancelled, or the page restored
+      // from the back-forward cache after a new code was received in this tab.
+      const codeOrigineValue = getOriginCode();
+
+      if (!codeOrigineValue) {
+        existingInput?.remove();
+        return;
+      }
+
+      let hiddenInput = existingInput;
+      if (!hiddenInput) {
+        hiddenInput = document.createElement('input');
         hiddenInput.type = 'hidden';
         hiddenInput.name = 'code_origine';
-        hiddenInput.value = codeOrigineValue;
+        hiddenInput.setAttribute('data-origin-code', '');
         form.appendChild(hiddenInput);
       }
+      hiddenInput.value = codeOrigineValue;
     });
   });
 };
