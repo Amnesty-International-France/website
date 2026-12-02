@@ -2,9 +2,16 @@ import { expect, test, uniqueEmail } from './support/fixtures';
 import { setupBusinessFormFixtures } from './support/business-forms';
 import { mockSuccessfulTurnstile, setServerSideTurnstileResult } from './support/turnstile';
 
-// Origin code of an emailing link, received on a page other than the one where the visitor signs.
-const ORIGIN_CODE = 'E2E450SITE';
-const LANDING_PATH = `/?utm_source=email_action&reserved_originecode=${ORIGIN_CODE}`;
+// Origin code of an emailing link that leads to the CLH campaign page.
+const ORIGIN_CODE = 'E2E450CLH';
+const CAMPAIGN_PATH = '/nous-connaitre/nos-combats/changez-leur-histoire/';
+const withOriginCode = (path) =>
+  `${path}?utm_source=email_action&reserved_originecode=${ORIGIN_CODE}`;
+
+const CLH_PETITION_PATH = '/petitions/aif-e2e-clh-petition/';
+const OTHER_PETITION_PATH = '/petitions/aif-e2e-petition/';
+const PETITION_FORM = 'form.signature-petition-form';
+const TUNNEL_FORM = 'form.tunnel-clh-sign-form-anonymous';
 
 const fillIdentity = async (form, email) => {
   await form.locator('input[name="user_email"]').fill(email);
@@ -28,47 +35,49 @@ const waitForSignaturePost = (page) =>
 const postedOriginCode = (request) =>
   new URLSearchParams(request.postData() ?? '').get('code_origine');
 
-test.describe('origin code kept from the landing page', () => {
-  test('is sent with a petition signed on another page', async ({
+// Signs the petition page open in `page` and returns the origin code it posted.
+const signPetitionPage = async (page) => {
+  await setServerSideTurnstileResult(page, PETITION_FORM, { success: true });
+  await fillIdentity(page.locator(PETITION_FORM), uniqueEmail());
+
+  const signature = waitForSignaturePost(page);
+  await page.locator(PETITION_FORM).getByRole('button', { name: 'Signer' }).click();
+
+  return postedOriginCode(await signature);
+};
+
+test.describe('origin code kept along the CLH path', () => {
+  test.beforeEach(async ({ request, salesforceTestId }) => {
+    const fixtures = await setupBusinessFormFixtures(request, salesforceTestId);
+    expect(fixtures.ready).toBe(true);
+  });
+
+  test('is sent with a CLH petition signed after the campaign page', async ({
     page,
     gotoWithoutCookieOverlay,
   }) => {
     await mockSuccessfulTurnstile(page, {
-      token: 'mock-origin-code-petition-token',
+      token: 'mock-origin-code-clh-petition-token',
     });
 
-    await gotoWithoutCookieOverlay(LANDING_PATH);
-    await gotoWithoutCookieOverlay('/petitions/aif-e2e-petition/');
-    await setServerSideTurnstileResult(page, 'form.signature-petition-form', {
-      success: true,
-    });
+    await gotoWithoutCookieOverlay(withOriginCode(CAMPAIGN_PATH));
+    await gotoWithoutCookieOverlay(CLH_PETITION_PATH);
 
-    await fillIdentity(page.locator('form.signature-petition-form'), uniqueEmail());
-    const signature = waitForSignaturePost(page);
-    await page.getByRole('button', { name: 'Signer' }).click();
-
-    expect(postedOriginCode(await signature)).toBe(ORIGIN_CODE);
-    await expect(page).toHaveURL(/\/petitions\/aif-e2e-petition\/merci\/?/);
+    expect(await signPetitionPage(page)).toBe(ORIGIN_CODE);
   });
 
-  test('is sent with a petition signed in the CLH tunnel', async ({
+  test('is sent with a petition signed in the tunnel after the campaign page', async ({
     page,
-    request,
-    salesforceTestId,
     gotoWithoutCookieOverlay,
   }) => {
-    const fixtures = await setupBusinessFormFixtures(request, salesforceTestId);
-    expect(fixtures.ready).toBe(true);
     await mockSuccessfulTurnstile(page, {
       token: 'mock-origin-code-tunnel-token',
     });
 
-    await gotoWithoutCookieOverlay(LANDING_PATH);
-    await gotoWithoutCookieOverlay(fixtures.tunnel_path);
-    const form = page.locator('form.tunnel-clh-sign-form-anonymous');
-    await setServerSideTurnstileResult(page, 'form.tunnel-clh-sign-form-anonymous', {
-      success: true,
-    });
+    await gotoWithoutCookieOverlay(withOriginCode(CAMPAIGN_PATH));
+    await gotoWithoutCookieOverlay(`${CAMPAIGN_PATH}campagne/`);
+    const form = page.locator(TUNNEL_FORM);
+    await setServerSideTurnstileResult(page, TUNNEL_FORM, { success: true });
 
     await fillIdentity(form, uniqueEmail());
     const formId = await form.getAttribute('id');
@@ -78,20 +87,31 @@ test.describe('origin code kept from the landing page', () => {
     expect(postedOriginCode(await signature)).toBe(ORIGIN_CODE);
   });
 
-  test('sends no code without one in the visit', async ({ page, gotoWithoutCookieOverlay }) => {
+  test('is not sent with a petition outside the campaign', async ({
+    page,
+    gotoWithoutCookieOverlay,
+  }) => {
     await mockSuccessfulTurnstile(page, {
-      token: 'mock-origin-code-none-token',
+      token: 'mock-origin-code-other-petition-token',
     });
 
-    await gotoWithoutCookieOverlay('/petitions/aif-e2e-petition/');
-    await setServerSideTurnstileResult(page, 'form.signature-petition-form', {
-      success: true,
+    await gotoWithoutCookieOverlay(withOriginCode(CAMPAIGN_PATH));
+    await gotoWithoutCookieOverlay(OTHER_PETITION_PATH);
+
+    expect(await signPetitionPage(page)).toBeNull();
+  });
+
+  test('is not kept from a page outside the CLH path', async ({
+    page,
+    gotoWithoutCookieOverlay,
+  }) => {
+    await mockSuccessfulTurnstile(page, {
+      token: 'mock-origin-code-home-token',
     });
 
-    await fillIdentity(page.locator('form.signature-petition-form'), uniqueEmail());
-    const signature = waitForSignaturePost(page);
-    await page.getByRole('button', { name: 'Signer' }).click();
+    await gotoWithoutCookieOverlay(withOriginCode('/'));
+    await gotoWithoutCookieOverlay(CLH_PETITION_PATH);
 
-    expect(postedOriginCode(await signature)).toBeNull();
+    expect(await signPetitionPage(page)).toBeNull();
   });
 });

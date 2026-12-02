@@ -382,11 +382,13 @@ describe('submitCodeOrigine', () => {
 
   beforeEach(() => {
     window.sessionStorage.clear();
+    document.body.className = 'is-clh-page';
   });
 
   afterEach(() => {
     visit('/');
     document.body.innerHTML = '';
+    document.body.className = '';
   });
 
   it('sends the code of the petition page URL', () => {
@@ -401,7 +403,7 @@ describe('submitCodeOrigine', () => {
   });
 
   it.each(['signature-petition-form', 'tunnel-clh-sign-form', 'tunnel-clh-sign-form-anonymous'])(
-    'sends the code kept since the landing page with a %s signature',
+    'sends the code kept since the CLH landing page with a %s signature',
     (className) => {
       window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, '26BJPE1ALL');
       document.body.innerHTML = `<form class="${className}"></form>`;
@@ -414,6 +416,19 @@ describe('submitCodeOrigine', () => {
       expect(postedCode(form)).toBe('26BJPE1ALL');
     },
   );
+
+  it('does not send the kept code with a petition outside the CLH path', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, '26BJPE1ALL');
+    document.body.className = '';
+    document.body.innerHTML = '<form class="signature-petition-form"></form>';
+    visit('/petitions/une-autre-petition/');
+    const form = document.querySelector('form');
+
+    submitCodeOrigine();
+    submit(form);
+
+    expect(postedCode(form)).toBeNull();
+  });
 
   it('sends no code without one in the URL or kept', () => {
     document.body.innerHTML = '<form class="signature-petition-form"></form>';

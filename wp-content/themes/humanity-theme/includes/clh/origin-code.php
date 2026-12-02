@@ -6,8 +6,8 @@ declare(strict_types=1);
  * External origin code of the CLH tunnel (AIF-450).
  *
  * A visitor coming from an emailing or a social post carries an origin code in the URL
- * (`reserved_originecode`, or its alias `code_origine`). The browser keeps it for the tab
- * and posts it with every petition signature (private/src/scripts/modules/origin-code.js).
+ * (`reserved_originecode`, or its alias `code_origine`). Along the CLH path, the browser keeps
+ * it for the tab and posts it with the signatures (private/src/scripts/modules/origin-code.js).
  * As a fallback for a signature posted without it (storage unavailable), the code posted
  * with a CLH petition is also kept in the PHP session and used by the next tunnel signatures
  * instead of the default code of each petition. It is forgotten after the same inactivity

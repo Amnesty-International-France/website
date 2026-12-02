@@ -8,13 +8,15 @@ import {
 
 const visit = (url) => window.history.replaceState(null, '', url);
 
-describe('origin code kept along the visit', () => {
+describe('origin code kept along the CLH path', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    document.body.className = 'is-clh-page';
   });
 
   afterEach(() => {
     visit('/');
+    document.body.className = '';
     vi.restoreAllMocks();
   });
 
@@ -32,7 +34,7 @@ describe('origin code kept along the visit', () => {
     expect(readOriginCodeFromUrl()).toBeNull();
   });
 
-  it('keeps the code of the landing page for the next pages', () => {
+  it('keeps the code of the CLH landing page for the next CLH pages', () => {
     visit('/changez-leur-histoire/?utm_source=email_action&reserved_originecode=26BJPE1ALL');
     keepOriginCodeFromUrl();
 
@@ -113,5 +115,35 @@ describe('origin code kept along the visit', () => {
 
     visit('/petitions/une-petition/');
     expect(getOriginCode()).toBeNull();
+  });
+
+  it('does not keep the code of a page outside the CLH path', () => {
+    document.body.className = '';
+    visit('/?reserved_originecode=HOME');
+    keepOriginCodeFromUrl();
+
+    expect(window.sessionStorage.getItem(ORIGIN_CODE_STORAGE_KEY)).toBeNull();
+  });
+
+  it('does not apply the kept code outside the CLH path', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'KEPT');
+    document.body.className = '';
+    visit('/petitions/une-autre-petition/');
+
+    expect(getOriginCode()).toBeNull();
+
+    visit('/petitions/une-autre-petition/?reserved_originecode=HERE');
+    expect(getOriginCode()).toBe('HERE');
+  });
+
+  it('does not replace the kept code with one received outside the CLH path', () => {
+    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, 'KEPT');
+    document.body.className = '';
+    visit('/?reserved_originecode=HOME');
+    keepOriginCodeFromUrl();
+
+    document.body.className = 'is-clh-page';
+    visit('/changez-leur-histoire/campagne/');
+    expect(getOriginCode()).toBe('KEPT');
   });
 });

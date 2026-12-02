@@ -40,6 +40,29 @@ if (! function_exists('aif_get_clh_page_type')) {
     }
 }
 
+if (! function_exists('aif_clh_body_class')) {
+    /**
+     * Marks the CLH pages (campaign page, campaign petitions, tunnel) with `is-clh-page`: the
+     * browser keeps the origin code of an incoming link along this path only (AIF-450,
+     * private/src/scripts/modules/origin-code.js). The class depends on the page, not on the
+     * visitor, so cached pages can carry it.
+     *
+     * @param array<int,string> $classes existing body classes
+     *
+     * @return array<int,string>
+     */
+    function aif_clh_body_class(array $classes): array
+    {
+        if (aif_get_clh_page_type() !== null) {
+            $classes[] = 'is-clh-page';
+        }
+
+        return $classes;
+    }
+}
+
+add_filter('body_class', 'aif_clh_body_class');
+
 if (! function_exists('aif_get_clh_tunnel_step')) {
     /**
      * Returns the rank of the petition shown in the tunnel: the petitions the
