@@ -290,6 +290,32 @@ Key figures use a single column on small screens. Text links use standard WordPr
 paragraph links. Sample copy remains editable pending Amnesty's final content;
 removing the unused static pattern file belongs to CLH-39.
 
+## Origin code of an incoming link (AIF-450)
+
+An emailing or a social post can link to a CLH page with an origin code in the URL
+(`reserved_originecode`, or its alias `code_origine`). Every petition signed along the
+CLH path then sends this code to Salesforce (`Code_Marketing_Prestataire__c`) instead of
+the petition's default code.
+
+- **CLH pages**: `aif_clh_body_class()` (`includes/theme-setup/analytics/clh-page-type.php`)
+  adds `is-clh-page` to the `body` of the campaign page, the campaign petitions and the
+  tunnel, based on `aif_get_clh_page_type()`. The class depends on the page only, so it
+  stays valid in the Cloudflare cache. A page cached before the campaign starts, or after
+  it ends, keeps its previous state until the next purge.
+- **Browser**: `private/src/scripts/modules/origin-code.js` keeps a well-formed code
+  (`[A-Za-z0-9_-]`, 50 characters at most) received on a CLH page in `sessionStorage`
+  (`aif_clh_origin_code`), until the tab is closed. A new code received on a CLH page
+  replaces it. On each submit, `submitCodeOrigine()` (`petition-form.js`) adds to the
+  signature form the code of the page URL, otherwise, on a CLH page only, the kept code.
+- **Server**: the posted code takes precedence over the petition's default code. For a CLH
+  petition, it is also kept in the PHP session (`includes/clh/origin-code.php`). For up to
+  15 minutes without activity (`AMNESTY_CLH_TUNNEL_STATE_TTL`), a tunnel signature posted
+  without a code uses it, even from another tab. Landing on the tunnel page with a code
+  in the URL keeps it too, as the tunnel page is not cached.
+- **Elsewhere**: outside the CLH path, a petition only sends the code of its own page URL,
+  and donation links keep their own code. Keeping the code across the whole site,
+  donation links included, is AIF-425, planned for early 2027.
+
 ## Testing the page
 
 The campaign state follows the page settings: switch "Temps fort" off, or move the end
