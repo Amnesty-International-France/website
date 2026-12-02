@@ -157,7 +157,7 @@ test.describe('donor space e-mail verification', () => {
     await page.locator(`${LOGIN_FORM} button[type="submit"]`).click();
 
     await expect(page).toHaveURL(/\/connectez-vous\/$/);
-    await expect(page.getByText("Ce compte ne permet pas d'accéder à la rubrique Mes dons.")).toBeVisible();
+    await expect(page.getByText('Ce compte ne permet pas d\'accéder à "Mon Espace".')).toBeVisible();
   });
 
   test('does not reveal a non-subscriber account without its password', async ({
@@ -173,7 +173,7 @@ test.describe('donor space e-mail verification', () => {
     await page.locator(`${LOGIN_FORM} button[type="submit"]`).click();
 
     await expect(page.getByText('Mauvais email ou mot de passe')).toBeVisible();
-    await expect(page.getByText("Ce compte ne permet pas d'accéder à la rubrique Mes dons.")).toHaveCount(
+    await expect(page.getByText('Ce compte ne permet pas d\'accéder à "Mon Espace".')).toHaveCount(
       0,
     );
   });
