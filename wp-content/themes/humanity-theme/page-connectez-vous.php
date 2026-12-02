@@ -48,7 +48,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
             aif_register_failed_login_from_ip();
             $error_message = 'Mauvais email ou mot de passe';
         } elseif (!aif_is_subscriber($stored_user)) {
-            $error_message = "Ce compte ne permet pas d'accéder à la rubrique Mes dons.";
+            $error_message = 'Ce compte ne permet pas d\'accéder à "Mon Espace".';
         } else {
             // Staff accounts are verified by administrators; only subscribers
             // use the self-registration email verification flow.

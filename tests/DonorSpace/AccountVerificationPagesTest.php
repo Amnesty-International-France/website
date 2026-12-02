@@ -141,7 +141,7 @@ final class AccountVerificationPagesTest extends TestCase
         self::assertStringContainsString(self::RESEND_ANSWER, $html);
 
         // Regression guard: only the login page shows this message. Shown here, it would tell a non-subscriber account apart from a donor.
-        self::assertStringNotContainsString('Ce compte ne permet pas d\'accéder à la rubrique Mes dons.', $html);
+        self::assertStringNotContainsString('Ce compte ne permet pas d\'accéder à "Mon Espace".', $html);
 
         self::assertStringNotContainsString('Vous semblez déjà avoir un compte', $html);
         self::assertStringNotContainsString("href='https://wordpress.example.test/connectez-vous/'", $html);
