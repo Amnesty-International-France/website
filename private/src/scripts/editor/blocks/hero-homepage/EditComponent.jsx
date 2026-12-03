@@ -1,4 +1,5 @@
 import CustomButton from '../button/Button.jsx';
+import { getVisibleItemIndex } from './visible-item';
 
 const { __ } = wp.i18n;
 const { useBlockProps, InspectorControls, MediaUpload, MediaUploadCheck, URLInput } =
@@ -28,9 +29,10 @@ const EditComponent = ({ attributes, setAttributes }) => {
   const mediaMobileIds = items.map((item) => item.mediaMobileId);
   const mediaMobileList = useMedias(mediaMobileIds);
 
-  const visibleItem = items[0];
-  const visibleMedia = mediaList[0];
-  const visibleMobileMedia = mediaMobileList[0];
+  const visibleIndex = getVisibleItemIndex(items);
+  const visibleItem = items[visibleIndex];
+  const visibleMedia = mediaList[visibleIndex];
+  const visibleMobileMedia = mediaMobileList[visibleIndex];
 
   return (
     <>
