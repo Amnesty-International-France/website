@@ -190,7 +190,7 @@ test('lets an editor preview without donor context or Salesforce', async ({
 
   await gotoWithoutCookieOverlay(`${CONTACT_PAGE}&preview=true`);
 
-  await expect(page.getByText('Le formulaire est disponible dans votre espace donateur.')).toHaveCount(2);
+  await expect(page.getByText('Le formulaire est disponible dans la rubrique Mes dons.')).toHaveCount(2);
   await expect(page.locator('form:has(#subject)')).toHaveCount(0);
   expect(await getSalesforceCalls(request, salesforceTestId)).toEqual([]);
 });
@@ -220,7 +220,7 @@ test('renders the registered donor contact preview inside the real iframe editor
   expect(previewResponse.status()).toBe(200);
   const block = page.frameLocator('iframe[name="editor-canvas"]').locator('[data-type="amnesty-core/donor-contact-form"]');
   await expect(block).toBeVisible();
-  await expect(block.getByText('Le formulaire est disponible dans votre espace donateur.')).toBeVisible();
+  await expect(block.getByText('Le formulaire est disponible dans la rubrique Mes dons.')).toBeVisible();
   await expect(block.locator('form')).toHaveCount(0);
   const calls = await getSalesforceCalls(request, salesforceTestId);
   expect(calls).toEqual([]);
@@ -233,7 +233,7 @@ test('renders the registered donor contact preview inside the real iframe editor
       rendererContext: previewUrl.searchParams.get('context'),
       rendererHasPostId: previewUrl.searchParams.has('post_id'),
       blockVisible: await block.isVisible(),
-      placeholderVisible: await block.getByText('Le formulaire est disponible dans votre espace donateur.').isVisible(),
+      placeholderVisible: await block.getByText('Le formulaire est disponible dans la rubrique Mes dons.').isVisible(),
       forms: await block.locator('form').count(),
       salesforceCalls: calls.length,
     }),
@@ -270,7 +270,7 @@ test('accepts the REST edit context from the URL or JSON body without Salesforce
       return {
         name: variant.name,
         status: response.status,
-        placeholder: body.includes('Le formulaire est disponible dans votre espace donateur.'),
+        placeholder: body.includes('Le formulaire est disponible dans la rubrique Mes dons.'),
         form: body.includes('<form'),
       };
     }));

@@ -15,10 +15,23 @@ if ($cat_field_obj && isset($cat_field_obj['choices'])) {
 }
 
 $active_location = isset($_GET['qlieu']) ? sanitize_text_field($_GET['qlieu']) : '';
-$location_options = ['' => 'Tous les lieux'];
+$location_options = ['' => 'Tous les formats'];
 $lieu_field_obj = get_field_object('field_6883319051ddc');
 if ($lieu_field_obj && isset($lieu_field_obj['choices'])) {
     $location_options += $lieu_field_obj['choices'];
+}
+// AIF-386: groups digital self-training and booklets (target of the "à distance" sliders).
+$location_options[AIF_TRAINING_AUTOFORMATIONS_FILTER] = 'Toutes les autoformations';
+
+// AIF-386: "qlieu" may list the autoformation formats in any order
+// (e.g. "autoformations-livrets,a-distance"). Normalise $active_location so the
+// option above is still selected and its label shown on the filter button.
+$active_formats = array_values(array_unique(array_filter(array_map('trim', explode(',', $active_location)))));
+$autoformation_formats = AIF_TRAINING_AUTOFORMATION_FORMATS;
+sort($active_formats);
+sort($autoformation_formats);
+if ($active_formats === $autoformation_formats) {
+    $active_location = AIF_TRAINING_AUTOFORMATIONS_FILTER;
 }
 
 $active_period = isset($_GET['qperiod']) ? sanitize_text_field($_GET['qperiod']) : '';
@@ -54,7 +67,7 @@ if (!empty($periods_query)) {
 }
 ?>
 
-<div class="taxonomyArchive-filters">
+<div class="taxonomyArchive-filters taxonomyArchive-filters--trainings">
     <?php
     amnesty_render_custom_select([
         'label' => 'Catégorie',
@@ -64,7 +77,7 @@ if (!empty($periods_query)) {
         'options' => $category_options,
     ]);
 amnesty_render_custom_select([
-    'label' => 'Lieu',
+    'label' => 'Format',
     'show_label' => true,
     'name' => 'qlieu',
     'active' => $active_location,

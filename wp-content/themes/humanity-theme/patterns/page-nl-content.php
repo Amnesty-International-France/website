@@ -23,12 +23,6 @@ if (!is_admin() && (!defined('REST_REQUEST') || !REST_REQUEST)) {
     }
     $inscription_nl_success = $inscription_nl_status === 'success';
 
-    if (!empty($email_provided)) {
-        $local_user = get_local_user($email_provided);
-        $get_salesforce_user = get_salesforce_user_with_email($email_provided);
-        $is_salesforce_user = is_array($get_salesforce_user) && $get_salesforce_user['totalSize'] > 0;
-    }
-
     if (isset($_POST['sign_newsletter'])) {
         $turnstile_error = verify_turnstile();
         if ($turnstile_error !== null) {
@@ -135,7 +129,7 @@ print esc_attr($class_name ?? ''); ?>">
 				</div>
 			<?php else: ?>
 			<form id="newsletter-form" class="newsletter-form" action="" method="post" name="newsletter-form">
-				<div class="cf-turnstile" data-callback="aifTurnstileSuccess" data-error-callback="aifTurnstileFailure" data-expired-callback="aifTurnstileFailure" data-timeout-callback="aifTurnstileFailure" data-unsupported-callback="aifTurnstileFailure" data-sitekey="<?php echo esc_attr(aif_turnstile_site_key()); ?>"></div>
+				<?php echo aif_turnstile_widget(); ?>
 				<div class="form-mess hidden"></div>
 					<?php if (!$local_user && !$is_salesforce_user) : ?>
 					<div class="form-group civility">

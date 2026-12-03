@@ -25,7 +25,7 @@ $user_status =  aif_get_user_status($sf_member);
                 ]);
 ?>
 			</header>
-			<p>Bienvenue dans votre espace don qui permet la gestion administrative des informations liées à vos dons etadhésion.</p>
+			<p>Bienvenue dans la rubrique Mes dons, qui permet la gestion administrative des informations liées à vos dons et votre adhésion.</p>
 
 			<nav class="secondary-nav-container" aria-label="menu de navigation secondaire">
 				<ul class="secondary-nav-container__list">

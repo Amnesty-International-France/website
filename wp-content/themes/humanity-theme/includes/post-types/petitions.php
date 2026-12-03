@@ -908,7 +908,8 @@ add_action('template_redirect', 'amnesty_handle_petition_skip', 5);
 
 /**
  * A visitor can land on the tunnel itself with an origin code in the URL. The tunnel page is
- * never cached, so the code is kept from here for the tunnel signatures (AIF-450).
+ * never cached, so the code is kept from here for the tunnel signatures, as a fallback to the
+ * code kept by the browser (AIF-450).
  */
 function amnesty_keep_clh_origin_code_from_tunnel_url(): void
 {
@@ -1327,8 +1328,29 @@ add_action('acf/include_fields', function () {
             ],
             [
                 'key' => 'field_685acdfe73c84',
-                'label' => 'Code origine',
+                'label' => 'Code origine site',
                 'name' => 'code_origine',
+                'aria-label' => '',
+                'type' => 'text',
+                'instructions' => '',
+                'required' => 0,
+                'conditional_logic' => 0,
+                'wrapper' => [
+                    'width' => '',
+                    'class' => '',
+                    'id' => '',
+                ],
+                'default_value' => '',
+                'maxlength' => '',
+                'allow_in_bindings' => 0,
+                'placeholder' => '',
+                'prepend' => '',
+                'append' => '',
+            ],
+            [
+                'key' => 'field_6915c0e4b7a21',
+                'label' => 'Code origine NL',
+                'name' => 'reserved_codeorigine',
                 'aria-label' => '',
                 'type' => 'text',
                 'instructions' => '',

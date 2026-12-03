@@ -49,6 +49,11 @@ function get_header(): void
 {
 }
 
+function status_header(int $code, string $description = ''): void
+{
+    $GLOBALS['__phpunit_status_header'] = $code;
+}
+
 function get_footer(): void
 {
 }
@@ -95,6 +100,14 @@ function seed_permalink_with_apostrophe(string $path): string
 function aif_turnstile_site_key(bool $switchable = false): string
 {
     return $switchable && false === ($GLOBALS['__phpunit_turnstile_enabled'] ?? true) ? '' : 'site-key';
+}
+
+/** A widget holding only the site key; the real markup is tested in tests/Turnstile. */
+function aif_turnstile_widget(bool $switchable = false, bool $interaction_only = false): string
+{
+    $site_key = aif_turnstile_site_key($switchable);
+
+    return '' === $site_key ? '' : '<div class="cf-turnstile" data-sitekey="' . $site_key . '"></div>';
 }
 
 function verify_turnstile(bool $switchable = false): ?string
@@ -179,3 +192,25 @@ function wp_remote_post(string $url, array $args = []): mixed
 
     return $GLOBALS['__phpunit_mail_response'];
 }
+
+/**
+ * Like WordPress, a password is checked against the stored hash; here the
+ * "hash" is the password itself. Every check is recorded.
+ */
+function wp_check_password(string $password, string $hash, int|string $user_id = ''): bool
+{
+    $GLOBALS['__phpunit_password_checks'][] = $hash;
+
+    return '' !== $hash && $password === $hash;
+}
+
+function wp_hash_password(string $password): string
+{
+    return 'hashed:' . $password;
+}
+
+function wp_hash(string $data, string $scheme = 'auth'): string
+{
+    return hash_hmac('md5', $data, 'test-salt');
+}
+

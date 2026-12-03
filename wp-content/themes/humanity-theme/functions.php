@@ -212,6 +212,7 @@ require_once realpath(__DIR__ . '/includes/post-types/portraits.php');
 require_once realpath(__DIR__ . '/includes/post-types/trainings.php');
 require_once realpath(__DIR__ . '/includes/post-types/document.php');
 require_once realpath(__DIR__ . '/includes/post-types/newsletter.php');
+require_once realpath(__DIR__ . '/includes/newsletter/links.php');
 require_once realpath(__DIR__ . '/includes/post-types/edh.php');
 require_once realpath(__DIR__ . '/includes/post-types/chronicle.php');
 require_once realpath(__DIR__ . '/includes/post-types/actualities-my-space.php');
@@ -351,6 +352,7 @@ require_once realpath(__DIR__ . '/includes/users/contact-methods.php');
 require_once realpath(__DIR__ . '/includes/users/meta.php');
 require_once realpath(__DIR__ . '/includes/users/emails.php');
 require_once realpath(__DIR__ . '/includes/users/smd-role.php');
+require_once realpath(__DIR__ . '/includes/users/user-switching.php');
 // endregion users
 
 /**

@@ -23,15 +23,11 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
             ], get_permalink(get_page_by_path('modifier-mon-mot-de-passe')));
 
             send_reset_password_email($user->user_email, $url);
-
-            $success_title = 'Votre demande à bien été prise en compte';
-            $success_message = 'Si votre adresse est reconnue vous allez recevoir un email pour pouvoir réinitialiser votre mot de passe';
-            $display_form = false;
-        } else {
-            $url = esc_url(get_permalink(get_page_by_path('creer-votre-compte')));
-            $error_title = 'Votre utilisateur nous est inconnu';
-            $error_message = "Vous pouvez créer votre compte en allant sur <a class='aif-link--primary' href='{$url}'> Créer mon compte </a>";
         }
+
+        $success_title = 'Votre demande à bien été prise en compte';
+        $success_message = 'Si votre adresse est reconnue vous allez recevoir un email pour pouvoir réinitialiser votre mot de passe';
+        $display_form = false;
     }
 }
 
@@ -41,7 +37,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
 
 <main class="aif-container--main">
 	<header class="wp-block-group article-header is-layout-flow wp-block-group-is-layout-flow">
-		<h1 class="aif-mb1w">Mon espace</h1>
+		<h1 class="aif-mb1w">Mon Espace</h1>
 	</header>
 	<div class="aif-container--form">
 		<h2>Mot de passe oublié</h2>
@@ -66,13 +62,7 @@ if (isset($success_message)) {
 
 			<section class="aif-forgotten-password">
 				<form class="aif-form-container" action="" method="POST">
-					<div class="cf-turnstile"
-					     data-callback="aifTurnstileSuccess"
-					     data-error-callback="aifTurnstileFailure"
-					     data-expired-callback="aifTurnstileFailure"
-					     data-timeout-callback="aifTurnstileFailure"
-					     data-unsupported-callback="aifTurnstileFailure"
-					     data-sitekey="<?php echo esc_attr(aif_turnstile_site_key()); ?>"></div>
+					<?php echo aif_turnstile_widget(); ?>
 					<label for="email">Votre email (obligatoire) :</label>
 					<input
 						value="<?= esc_attr($email) ?>"
