@@ -39,6 +39,18 @@
         }
       }
 
+      // No image: default background behind the content (desktop only, where the content overlays the image).
+      .hero-image-placeholder {
+        display: none;
+        width: 100vw;
+        height: 520px;
+        background-color: var(--wp--preset--color--black);
+
+        @media (min-width: $container-lg) {
+          display: block;
+        }
+      }
+
       .hero-content-wrapper {
         width: 100%;
         padding: 19px 0;
