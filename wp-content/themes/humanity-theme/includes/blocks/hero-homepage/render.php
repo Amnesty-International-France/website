@@ -8,6 +8,7 @@ if (!function_exists('get_hero_homepage_item_index')) {
      *
      * Until the end of 2026-12-31 (site timezone), only the 2nd item is shown (AIF-473).
      * Afterwards, the random display is restored automatically.
+     * If there is no 2nd item, or it has no image (the hero would render empty), the random display applies.
      *
      * @param array<int|string, mixed> $items
      *
@@ -15,11 +16,16 @@ if (!function_exists('get_hero_homepage_item_index')) {
      */
     function get_hero_homepage_item_index(array $items): int|string
     {
-        $keys       = array_keys($items);
-        $forced_end = new DateTimeImmutable('2027-01-01 00:00:00', wp_timezone());
+        $keys        = array_keys($items);
+        $forced_key  = $keys[1] ?? null;
+        $forced_item = null !== $forced_key ? $items[$forced_key] : null;
+        $forced_end  = new DateTimeImmutable('2027-01-01 00:00:00', wp_timezone());
 
-        if (isset($keys[1]) && current_datetime() < $forced_end) {
-            return $keys[1];
+        $has_media = is_array($forced_item)
+            && (!empty($forced_item['mediaId']) || !empty($forced_item['mediaMobileId']));
+
+        if ($has_media && current_datetime() < $forced_end) {
+            return $forced_key;
         }
 
         return array_rand($items);
