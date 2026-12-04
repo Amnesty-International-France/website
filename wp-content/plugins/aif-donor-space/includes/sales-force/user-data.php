@@ -106,13 +106,17 @@ function patch_salesforce_user_data($userData, $ID)
 
 
 
+/**
+ * Salesforce grants the donation space with hasEspaceDon, a former member
+ * included. isMembre and isDonateur only choose the menus shown.
+ */
 function has_access_to_donation_space($sf_user)
 {
     if (is_wp_error($sf_user) || !is_object($sf_user)) {
         return false;
     }
 
-    return !empty($sf_user->isDonateur) || !empty($sf_user->isMembre);
+    return true === ($sf_user->hasEspaceDon ?? null);
 }
 function get_salesforce_user_tax_reciept($ID)
 {
