@@ -10,7 +10,8 @@ require_once __DIR__ . '/apex-search-fixture.php';
 
 /**
  * The donor space pages must give the same answer whether or not an address
- * has an account or a donor or member record: none of them may reveal it.
+ * has an account or a Salesforce contact with the donation space: none of
+ * them may reveal it.
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
