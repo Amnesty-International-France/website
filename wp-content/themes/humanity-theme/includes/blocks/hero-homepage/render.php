@@ -2,6 +2,31 @@
 
 declare(strict_types=1);
 
+if (!function_exists('get_hero_homepage_item_index')) {
+    /**
+     * Pick the hero item to display.
+     *
+     * Until the end of 2026-12-31 (site timezone), only the 2nd item is shown (AIF-473).
+     * Afterwards, the random display is restored automatically.
+     * If there is no 2nd item, the random display applies.
+     *
+     * @param array<int|string, mixed> $items
+     *
+     * @return int|string
+     */
+    function get_hero_homepage_item_index(array $items): int|string
+    {
+        $keys       = array_keys($items);
+        $forced_end = new DateTimeImmutable('2027-01-01 00:00:00', wp_timezone());
+
+        if (isset($keys[1]) && current_datetime() < $forced_end) {
+            return $keys[1];
+        }
+
+        return array_rand($items);
+    }
+}
+
 if (!function_exists('render_hero_homepage_block')) {
     /**
      * Render the Hero Homepage block
@@ -18,7 +43,7 @@ if (!function_exists('render_hero_homepage_block')) {
             return '';
         }
 
-        $item = $items[array_rand($items)];
+        $item = $items[get_hero_homepage_item_index($items)];
 
         $media_id     = (int) ($item['mediaId'] ?? 0);
         $mobile_media_id = (int) ($item['mediaMobileId'] ?? 0);
@@ -43,6 +68,9 @@ if (!function_exists('render_hero_homepage_block')) {
 						<div class="hero-image-mobile-wrapper">
 							<?php echo wp_get_attachment_image($mobile_media_id ?: $media_id, 'full', false, [ 'class' => 'hero-image', 'alt' => $mobile_image_alt ?? $image_alt ?? '' ]); ?>
 						</div>
+					<?php else: ?>
+						<div class="hero-image-placeholder"></div>
+					<?php endif; ?>
 						<div class="hero-content-wrapper">
 							<h1 class="hero-title">
 								On se bat ensemble,<br />on gagne ensemble.
@@ -69,7 +97,6 @@ if (!function_exists('render_hero_homepage_block')) {
 								</a>
 							</div>
 						</div>
-					<?php endif; ?>
 				</div>
 			</div>
 		</div>
