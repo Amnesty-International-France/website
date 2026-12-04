@@ -1,6 +1,7 @@
 {
   "donor": {"Id":"donor-contact","isDonateur":true,"isMembre":false,"isAncienMembre":true,"hasMandatActif":true,"hasEspaceDon":true},
   "member": {"Id":"member-contact","isDonateur":false,"isMembre":true,"isAncienMembre":false,"hasMandatActif":false,"hasEspaceDon":true},
-  "ineligible": {"Id":"ineligible-contact","isDonateur":false,"isMembre":false,"isAncienMembre":true,"hasMandatActif":true,"hasEspaceDon":true},
+  "former_member": {"isMembre":false,"isDonateur":false,"isAncienMembre":true,"Id":"former-member-contact","hasMandatActif":false,"hasEspaceDon":true},
+  "ineligible": {"Id":"ineligible-contact","isDonateur":false,"isMembre":false,"isAncienMembre":true,"hasMandatActif":true,"hasEspaceDon":false},
   "absent": {"Id":null,"isDonateur":null,"isMembre":null,"isAncienMembre":null,"hasMandatActif":null,"hasEspaceDon":false}
 }
