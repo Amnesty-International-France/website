@@ -73,11 +73,17 @@ SENTRY_RELEASE=<hash-du-commit-ou-numéro-de-version>
 
 ## Comportement par environnement
 
-| Environnement | Erreurs envoyées | Traces perf |
+Seul l'environnement `production` envoie des données à Sentry. Le mu-plugin
+`wp-content/mu-plugins/aif-sentry-production-only.php` vide le DSN PHP (`wp_sentry_dsn`)
+et le DSN navigateur (`wp_sentry_public_dsn`) dès que l'environnement Sentry
+(`WP_SENTRY_ENV`, sinon `wp_get_environment_type()`) n'est pas `production` : le client
+PHP n'a plus de transport et le SDK JS n'est pas chargé. Il est versionné en mu-plugin
+parce que le plugin initialise son client avant le chargement du thème.
+
+| Environnement | Erreurs PHP / JS | Traces et profils |
 |---|---|---|
 | `production` | ✅ 100 % | 10 % |
-| `staging` | ✅ 100 % | 10 % |
-| `development` | ❌ bloqué (`before_send`) | — |
+| tout autre (`preprod`, `staging`, `development`…) | ❌ aucune (DSN vidé) | ❌ aucune |
 
 ## RGPD
 
@@ -101,6 +107,7 @@ Pour les valeurs de variables qui pourraient apparaître dans les stack traces (
 
 ```
 wp-config.php                                  ← constantes de configuration
+wp-content/mu-plugins/aif-sentry-production-only.php ← coupe Sentry hors production
 wp-content/plugins/wp-sentry-integration/      ← plugin (géré via back-office WP)
 .env.example                                   ← variables à renseigner par environnement
 docs/contributors/sentry.md                                 ← ce fichier
