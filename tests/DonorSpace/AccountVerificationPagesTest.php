@@ -290,6 +290,13 @@ final class AccountVerificationPagesTest extends TestCase
             'hasMandatActif' => null,
             'hasEspaceDon' => null,
         ])];
+        yield 'member without donation space' => [array_replace($responses['member'], ['hasEspaceDon' => false])];
+        yield 'donor without hasEspaceDon' => [array_diff_key($responses['donor'], ['hasEspaceDon' => true])];
+        yield 'donor with nullable ancillary flags' => [array_replace($responses['donor'], [
+            'isAncienMembre' => null,
+            'hasMandatActif' => null,
+            'hasEspaceDon' => null,
+        ])];
     }
 
     #[DataProvider('deniedContacts')]
@@ -337,13 +344,37 @@ final class AccountVerificationPagesTest extends TestCase
 
     public static function eligibleContacts(): iterable
     {
-        $donor = apexSearchFixture()['donor'];
-        yield 'eligible donor' => [$donor];
-        yield 'eligible donor with nullable ancillary flags' => [array_replace($donor, [
+        $responses = apexSearchFixture();
+        yield 'eligible donor' => [$responses['donor']];
+        yield 'eligible donor with nullable ancillary flags' => [array_replace($responses['donor'], [
             'isAncienMembre' => null,
             'hasMandatActif' => null,
-            'hasEspaceDon' => null,
         ])];
+        yield 'former member with donation space' => [$responses['former_member']];
+    }
+
+    #[DataProvider('eligibleContacts')]
+    public function testSignupCreatesTheAccountOfEligibleContacts(array $response): void
+    {
+        $GLOBALS['__phpunit_wp_remote_response_queue'][0]['body'] = json_encode($response);
+
+        $result = $this->render('page-creer-votre-compte.php', [], ['email' => self::EMAIL]);
+
+        self::assertSame('redirect:https://wordpress.example.test/verifier-votre-email/?user=donor%2Btag%40example.test', $result);
+        self::assertSame([self::EMAIL], array_column($GLOBALS['__phpunit_inserted_users'], 'user_email'));
+        self::assertSame([self::EMAIL], array_column($GLOBALS['__phpunit_sent_mails'], 'to'));
+    }
+
+    #[DataProvider('eligibleContacts')]
+    public function testCodeResendSendsACodeToEligibleContacts(array $response): void
+    {
+        $GLOBALS['__phpunit_users'][42] = new WP_User(['subscriber'], 42, self::EMAIL);
+        $GLOBALS['__phpunit_wp_remote_response_queue'][0]['body'] = json_encode($response);
+
+        $html = $this->render('page-verifier-votre-email.php', ['user' => self::EMAIL], ['form_action' => '2FA_send_code']);
+
+        self::assertStringContainsString(self::RESEND_ANSWER, $html);
+        self::assertSame([self::EMAIL], array_column($GLOBALS['__phpunit_sent_mails'], 'to'));
     }
 
     #[DataProvider('eligibleContacts')]
