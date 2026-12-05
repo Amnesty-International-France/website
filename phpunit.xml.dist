@@ -50,6 +50,9 @@
         <testsuite name="RestApi">
             <directory>tests/RestApi</directory>
         </testsuite>
+        <testsuite name="Sentry">
+            <directory>tests/Sentry</directory>
+        </testsuite>
         <testsuite name="Turnstile">
             <directory>tests/Turnstile</directory>
         </testsuite>
