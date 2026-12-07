@@ -19,13 +19,29 @@ declare(strict_types=1);
  *
  * The oldest event of a group is kept: usually the original, whose URL has no
  * suffix but answers 404 for lack of an occurrence. --repair rebuilds that
- * occurrence through TEC, which brings the original URL back online. Copies
- * are only listed so far, never removed.
+ * occurrence through TEC, which brings the original URL back online.
  *
- * Usage:
+ * --delete repairs first, then moves the copies to the trash once their kept
+ * event is online. Each copy's slug, and its own former slugs, become former
+ * slugs of the kept event: wp_old_slug_redirect() then answers the copy's URL
+ * with a 301 to the kept event. Groups without a start date are trashed whole,
+ * without redirect: none of their events can be online.
+ *
+ * Trashing has side effects to know before restoring an event:
+ * - WordPress renames a trashed post <slug>__trashed, so its slug is free
+ *   again: a new event with the same title can take it, and the old URL then
+ *   shows that event instead of redirecting.
+ * - A restored event comes back as a draft, under its former slug when still
+ *   free. Its former slugs, moved to the kept event, are not given back: they
+ *   keep redirecting to the kept event.
+ * - WordPress empties the trash after EMPTY_TRASH_DAYS (30 by default), then
+ *   the deletion is final. The redirects live on the kept event and remain.
+ *
+ * Usage (warnings go to stderr, hence 2>&1 to keep them in the log to share):
  *   wp amnesty dedupe-events
  *   wp amnesty dedupe-events --format=csv > doublons.csv
  *   wp amnesty dedupe-events --repair
+ *   wp amnesty dedupe-events --delete > suppression.log 2>&1
  */
 
 use TEC\Events\Custom_Tables\V1\Updates\Events;
@@ -139,11 +155,27 @@ if (! function_exists('amnesty_dedupe_events_needs_repair')) {
     }
 }
 
+if (! function_exists('amnesty_dedupe_events_is_undated')) {
+    /**
+     * Whether an event has no start date. The fingerprint includes the start
+     * date, so every event of a group shares it: testing one event tells for
+     * its whole group.
+     *
+     * @param object $event a row from amnesty_dedupe_events_fetch()
+     *
+     * @return bool
+     */
+    function amnesty_dedupe_events_is_undated(object $event): bool
+    {
+        return '' === trim((string) $event->start_date);
+    }
+}
+
 if (! function_exists('amnesty_dedupe_events_to_repair')) {
     /**
      * Events whose occurrence --repair must rebuild: every event without one,
      * except the copies of a group, which would go online next to their
-     * original.
+     * original, and the events without a start date, which TEC cannot place.
      *
      * @param array<int,object>               $events rows from amnesty_dedupe_events_fetch()
      * @param array<string,array<int,object>> $groups result of amnesty_dedupe_events_group()
@@ -166,8 +198,184 @@ if (! function_exists('amnesty_dedupe_events_to_repair')) {
 
         return array_values(array_filter(
             $events,
-            fn (object $event) => ! isset($copies[$event->ID]) && amnesty_dedupe_events_needs_repair($event)
+            fn (object $event) => ! isset($copies[$event->ID])
+                && amnesty_dedupe_events_needs_repair($event)
+                && ! amnesty_dedupe_events_is_undated($event)
         ));
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_deletion_plan')) {
+    /**
+     * Sort the groups for --delete.
+     *
+     * - copies: each copy with its kept event and the IDs of its group, when
+     *   the kept event is online, either already or after the repair;
+     * - undated: the events of the groups without a start date that have no
+     *   occurrence, hence are offline;
+     * - undated_online: those that still have an occurrence (or whose
+     *   occurrences cannot be counted), left alone since they may be online;
+     * - left: the kept events still offline, without an occurrence or not
+     *   published (a private event answers 404 to visitors), whose copies stay
+     *   online, since trashing them would take the event off the site.
+     *
+     * @param array<string,array<int,object>> $groups   result of amnesty_dedupe_events_group()
+     * @param array<int,true>                 $repaired IDs of the events the repair brought online
+     *
+     * @return array{copies: array<int,array{0:object,1:object,2:array<int,int>}>, undated: array<int,object>, undated_online: array<int,object>, left: array<int,object>}
+     */
+    function amnesty_dedupe_events_deletion_plan(array $groups, array $repaired): array
+    {
+        $plan = [ 'copies' => [], 'undated' => [], 'undated_online' => [], 'left' => [] ];
+
+        foreach ($groups as $group) {
+            if (amnesty_dedupe_events_is_undated($group[0])) {
+                foreach ($group as $event) {
+                    $plan[amnesty_dedupe_events_needs_repair($event) ? 'undated' : 'undated_online'][] = $event;
+                }
+
+                continue;
+            }
+
+            $keeper = amnesty_dedupe_events_pick_keeper($group);
+
+            $offline = 'publish' !== $keeper->post_status
+                || (amnesty_dedupe_events_needs_repair($keeper) && ! isset($repaired[(int) $keeper->ID]));
+
+            if ($offline) {
+                $plan['left'][] = $keeper;
+
+                continue;
+            }
+
+            $ids = array_map(fn (object $event) => (int) $event->ID, $group);
+
+            foreach ($group as $event) {
+                if ($event->ID !== $keeper->ID) {
+                    $plan['copies'][] = [ $event, $keeper, $ids ];
+                }
+            }
+        }
+
+        return $plan;
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_slugs')) {
+    /**
+     * Split the comma-separated old_slugs column of a fetched row.
+     * sanitize_title() strips commas, so a slug never holds one.
+     *
+     * @param object $event a row from amnesty_dedupe_events_fetch()
+     *
+     * @return array<int,string>
+     */
+    function amnesty_dedupe_events_slugs(object $event): array
+    {
+        return array_values(array_filter(explode(',', (string) $event->old_slugs), 'strlen'));
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_slug_holder')) {
+    /**
+     * Find another event already holding a slug as _wp_old_slug.
+     *
+     * _find_post_by_old_slug() returns any row matching the slug, in no
+     * particular order: if another event holds it, the copy's URL could
+     * redirect there instead of to the kept event.
+     *
+     * @global wpdb $wpdb
+     *
+     * @param string         $slug    the slug about to redirect to the kept event
+     * @param array<int,int> $exclude IDs of the events of the copy's group
+     *
+     * @return int the ID of such an event, or 0
+     */
+    function amnesty_dedupe_events_slug_holder(string $slug, array $exclude): int
+    {
+        global $wpdb;
+
+        $placeholders = implode(',', array_fill(0, count($exclude), '%d'));
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- only %d placeholders are interpolated
+        return (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT m.post_id FROM {$wpdb->postmeta} m
+                JOIN {$wpdb->posts} p ON p.ID = m.post_id
+                WHERE m.meta_key = '_wp_old_slug' AND m.meta_value = %s
+                AND p.post_type = 'tribe_events' AND m.post_id NOT IN ($placeholders)
+                LIMIT 1",
+            array_merge([ $slug ], $exclude)
+        ));
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_trash_copy')) {
+    /**
+     * Move a copy to the trash, its URLs redirecting to the kept event.
+     *
+     * The copy's slug and its own former slugs are added as _wp_old_slug of the
+     * kept event, once each: on the 404 left by the trashed copy,
+     * wp_old_slug_redirect() finds the kept event and answers 301. The kept
+     * event's old_slugs are updated in place, so the next copy of the group
+     * sees them. When a redirect cannot be saved, or when an event outside
+     * the group already holds one of the slugs as a former slug, the copy
+     * stays online.
+     *
+     * @param object         $copy   a row from amnesty_dedupe_events_fetch()
+     * @param object         $keeper the kept event of the copy's group
+     * @param array<int,int> $group  IDs of every event of the copy's group
+     *
+     * @return bool whether the copy is in the trash
+     */
+    function amnesty_dedupe_events_trash_copy(object $copy, object $keeper, array $group): bool
+    {
+        $known   = amnesty_dedupe_events_slugs($keeper);
+        $known[] = (string) $keeper->post_name;
+        $slugs   = array_merge([ (string) $copy->post_name ], amnesty_dedupe_events_slugs($copy));
+
+        foreach ($slugs as $slug) {
+            $holder = amnesty_dedupe_events_slug_holder($slug, $group);
+
+            if ($holder) {
+                WP_CLI::warning(sprintf('event %d (%s): le slug %s est déjà un ancien slug de l\'événement %d', $copy->ID, $copy->post_name, $slug, $holder));
+
+                return false;
+            }
+        }
+
+        foreach ($slugs as $slug) {
+            if (in_array($slug, $known, true)) {
+                continue;
+            }
+
+            if (false === add_post_meta((int) $keeper->ID, '_wp_old_slug', $slug)) {
+                return false;
+            }
+
+            $known[] = $slug;
+
+            // The kept event is the same object for every copy of its group
+            // (amnesty_dedupe_events_pick_keeper() returns one of its events),
+            // so the next copy sees the slug just added and skips it.
+            $keeper->old_slugs = implode(',', array_merge(amnesty_dedupe_events_slugs($keeper), [ $slug ]));
+        }
+
+        if (! wp_trash_post((int) $copy->ID)) {
+            return false;
+        }
+
+        // _find_post_by_old_slug() ignores the post status: left on the
+        // trashed copy, these rows could win over the kept event's. Removed
+        // only once the copy is in the trash, so a copy left online keeps them.
+        delete_post_meta((int) $copy->ID, '_wp_old_slug');
+
+        // delete_post_meta() also returns false when there is nothing to
+        // delete, so the rows are looked up again.
+        if (metadata_exists('post', (int) $copy->ID, '_wp_old_slug')) {
+            WP_CLI::warning(sprintf('event %d (%s): à la corbeille, mais ses anciens slugs n\'ont pas pu être supprimés : à retirer à la main', $copy->ID, $copy->post_name));
+        }
+
+        return true;
     }
 }
 
@@ -282,7 +490,7 @@ if (! function_exists('amnesty_dedupe_events_fetch')) {
      *
      * An event may have several _EventVenueID: their names are joined in a
      * subquery, so that each event stays on one row and cannot become its own
-     * duplicate.
+     * duplicate. Its former slugs (_wp_old_slug) are joined the same way.
      *
      * @global wpdb $wpdb
      *
@@ -299,6 +507,10 @@ if (! function_exists('amnesty_dedupe_events_fetch')) {
             ? "(SELECT COUNT(*) FROM {$occurrences} o WHERE o.post_id = p.ID)"
             : 'NULL';
 
+        // GROUP_CONCAT cuts its result at 1024 bytes by default, which would
+        // drop former slugs and venue names without warning.
+        $wpdb->query('SET SESSION group_concat_max_len = 1048576');
+
         // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         return $wpdb->get_results(
             "SELECT p.ID, p.post_name, p.post_title, p.post_content, p.post_status, p.post_date, p.post_modified,
@@ -308,6 +520,9 @@ if (! function_exists('amnesty_dedupe_events_fetch')) {
                     FROM {$wpdb->postmeta} venue_meta
                     JOIN {$wpdb->posts} venue ON venue.ID = venue_meta.meta_value
                     WHERE venue_meta.post_id = p.ID AND venue_meta.meta_key = '_EventVenueID') AS venue,
+                (SELECT GROUP_CONCAT(slug_meta.meta_value ORDER BY slug_meta.meta_id SEPARATOR ',')
+                    FROM {$wpdb->postmeta} slug_meta
+                    WHERE slug_meta.post_id = p.ID AND slug_meta.meta_key = '_wp_old_slug') AS old_slugs,
                 {$occurrence_count} AS occurrences
             FROM {$wpdb->posts} p
             LEFT JOIN {$wpdb->postmeta} start_meta ON start_meta.post_id = p.ID AND start_meta.meta_key = '_EventStartDate'
@@ -315,6 +530,106 @@ if (! function_exists('amnesty_dedupe_events_fetch')) {
             WHERE p.post_type = 'tribe_events' AND p.post_status IN ('publish', 'private')
             ORDER BY p.ID"
         );
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_run_repair')) {
+    /**
+     * Rebuild the occurrence of each event, reporting every outcome.
+     *
+     * @param array<int,object> $to_fix result of amnesty_dedupe_events_to_repair()
+     *
+     * @return array<int,true> IDs of the events brought online
+     */
+    function amnesty_dedupe_events_run_repair(array $to_fix): array
+    {
+        $repaired = [];
+
+        foreach ($to_fix as $event) {
+            if (amnesty_dedupe_events_repair($event)) {
+                WP_CLI::log(sprintf('event %d (%s): occurrence recréée', $event->ID, $event->post_name));
+                $repaired[(int) $event->ID] = true;
+
+                continue;
+            }
+
+            WP_CLI::warning(sprintf('event %d (%s): réparation impossible, ses éventuelles copies doivent être conservées', $event->ID, $event->post_name));
+        }
+
+        WP_CLI::success(sprintf('%d événements réparés, %d échecs.', count($repaired), count($to_fix) - count($repaired)));
+
+        return $repaired;
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_run_trash_undated')) {
+    /**
+     * Trash the events without a start date, without redirect: none is online.
+     *
+     * @param array<int,object> $events the undated events of the deletion plan
+     *
+     * @return int how many went to the trash
+     */
+    function amnesty_dedupe_events_run_trash_undated(array $events): int
+    {
+        $trashed = 0;
+
+        foreach ($events as $event) {
+            if (wp_trash_post((int) $event->ID)) {
+                // Left on a trashed post, they could win over another event's.
+                delete_post_meta((int) $event->ID, '_wp_old_slug');
+                WP_CLI::log(sprintf('event %d (%s): sans date, à la corbeille', $event->ID, $event->post_name));
+                $trashed++;
+
+                continue;
+            }
+
+            WP_CLI::warning(sprintf('event %d (%s): sans date, mise à la corbeille impossible', $event->ID, $event->post_name));
+        }
+
+        return $trashed;
+    }
+}
+
+if (! function_exists('amnesty_dedupe_events_run_delete')) {
+    /**
+     * Trash the copies and the undated events, reporting every outcome.
+     *
+     * @param array{copies: array<int,array{0:object,1:object,2:array<int,int>}>, undated: array<int,object>, undated_online: array<int,object>, left: array<int,object>} $plan result of amnesty_dedupe_events_deletion_plan()
+     *
+     * @return void
+     */
+    function amnesty_dedupe_events_run_delete(array $plan): void
+    {
+        $trashed = 0;
+
+        foreach ($plan['copies'] as [ $copy, $keeper, $group ]) {
+            if (amnesty_dedupe_events_trash_copy($copy, $keeper, $group)) {
+                WP_CLI::log(sprintf('event %d (%s): à la corbeille, redirigé vers %d (%s)', $copy->ID, $copy->post_name, $keeper->ID, $keeper->post_name));
+                $trashed++;
+
+                continue;
+            }
+
+            WP_CLI::warning(sprintf('event %d (%s): mise à la corbeille impossible, copie conservée', $copy->ID, $copy->post_name));
+        }
+
+        $trashed += amnesty_dedupe_events_run_trash_undated($plan['undated']);
+
+        foreach ($plan['undated_online'] as $event) {
+            WP_CLI::warning(sprintf('event %d (%s): sans date mais avec une occurrence, conservé', $event->ID, $event->post_name));
+        }
+
+        foreach ($plan['left'] as $keeper) {
+            WP_CLI::warning(sprintf('event %d (%s): hors ligne, ses copies restent en ligne', $keeper->ID, $keeper->post_name));
+        }
+
+        WP_CLI::success(sprintf(
+            '%d événements à la corbeille sur %d, %d groupes laissés en ligne.',
+            $trashed,
+            count($plan['copies']) + count($plan['undated']),
+            count($plan['left'])
+        ));
     }
 }
 
@@ -337,6 +652,9 @@ if (! function_exists('amnesty_dedupe_events_command')) {
      * [--repair]
      * : Rebuild the missing occurrence of every event, copies excepted. Nothing is removed.
      *
+     * [--delete]
+     * : Repair, then move to the trash the copies whose kept event is online, redirecting them to it, and every event of the groups without a start date.
+     *
      * @param array $args       positional arguments (unused)
      * @param array $assoc_args associative arguments
      *
@@ -350,10 +668,12 @@ if (! function_exists('amnesty_dedupe_events_command')) {
         $to_fix  = amnesty_dedupe_events_to_repair($events, $groups);
 
         foreach ($groups as $fingerprint => $group) {
-            $keeper = amnesty_dedupe_events_pick_keeper($group);
+            $keeper  = amnesty_dedupe_events_pick_keeper($group);
+            $undated = amnesty_dedupe_events_is_undated($group[0]);
 
             foreach ($group as $event) {
-                $is_keeper = $event->ID === $keeper->ID;
+                // --delete trashes every event of an undated group, keeper included.
+                $is_keeper = $event->ID === $keeper->ID && ! $undated;
 
                 $rows[] = [
                     'groupe'      => substr($fingerprint, 0, 8),
@@ -390,24 +710,18 @@ if (! function_exists('amnesty_dedupe_events_command')) {
             ));
         }
 
-        if (! (bool) ($assoc_args['repair'] ?? false)) {
+        $delete = (bool) ($assoc_args['delete'] ?? false);
+
+        if (! $delete && ! (bool) ($assoc_args['repair'] ?? false)) {
             return;
         }
 
-        $failed = 0;
+        $repaired = amnesty_dedupe_events_run_repair($to_fix);
 
-        foreach ($to_fix as $event) {
-            if (amnesty_dedupe_events_repair($event)) {
-                WP_CLI::log(sprintf('event %d (%s): occurrence recréée', $event->ID, $event->post_name));
-
-                continue;
-            }
-
-            WP_CLI::warning(sprintf('event %d (%s): réparation impossible, ses éventuelles copies doivent être conservées', $event->ID, $event->post_name));
-            $failed++;
+        if ($delete) {
+            amnesty_dedupe_events_run_delete(amnesty_dedupe_events_deletion_plan($groups, $repaired));
         }
 
-        WP_CLI::success(sprintf('%d événements réparés, %d échecs.', count($to_fix) - $failed, $failed));
         WP_CLI::log('Pensez à purger le cache : wp-cli cloudflare cache_purge');
     }
 }
