@@ -72,9 +72,10 @@ function aif_validate_salesforce_member(mixed $sf_member): mixed
     return $sf_member;
 }
 
+// Mirrors includes/sales-force/user-data.php, which this file cannot load next to its stubs.
 function has_access_to_donation_space(mixed $sf_user): bool
 {
-    return is_object($sf_user) && (!empty($sf_user->isDonateur) || !empty($sf_user->isMembre));
+    return is_object($sf_user) && true === ($sf_user->hasEspaceDon ?? null);
 }
 
 if (!function_exists('wp_get_current_user')) {
@@ -170,6 +171,7 @@ final class TaxReceiptTest extends TestCase
             'Id' => $contactId,
             'isDonateur' => true,
             'isMembre' => false,
+            'hasEspaceDon' => true,
         ];
         $GLOBALS['tax_receipts_by_contact'][$contactId] = $receipts;
         $GLOBALS['__phpunit_current_user_id'] = 42;
@@ -205,7 +207,9 @@ final class TaxReceiptTest extends TestCase
      */
     public static function membersWithoutDonationSpaceAccess(): iterable
     {
-        yield 'neither donor nor member' => [(object) ['Id' => '003-contact-id', 'isDonateur' => false, 'isMembre' => false]];
+        yield 'neither donor nor member' => [(object) ['Id' => '003-contact-id', 'isDonateur' => false, 'isMembre' => false, 'hasEspaceDon' => false]];
+        yield 'member without donation space' => [(object) ['Id' => '003-contact-id', 'isDonateur' => false, 'isMembre' => true, 'hasEspaceDon' => false]];
+        yield 'donor without hasEspaceDon' => [(object) ['Id' => '003-contact-id', 'isDonateur' => true, 'isMembre' => false]];
         yield 'contact not found' => [(object) []];
     }
 
@@ -263,6 +267,25 @@ final class TaxReceiptTest extends TestCase
         self::assertCount(1, $GLOBALS['posted_salesforce_data_donor_space']);
         self::assertSame('003-contact-id', $GLOBALS['posted_salesforce_data_donor_space'][0]['params']['ContactId']);
         self::assertSame('REF-1', $GLOBALS['posted_salesforce_data_donor_space'][0]['params']['Identifiant__c']);
+    }
+
+    public function testHandleRequestCreatesACaseForAFormerMemberWithDonationSpace(): void
+    {
+        self::logInAsContact('003-contact-id', [(object) ['Name' => 'REF-1']]);
+        $GLOBALS['sf_user_mails']['member@example.test'] = (object) [
+            'isMembre' => false,
+            'isDonateur' => false,
+            'isAncienMembre' => true,
+            'Id' => '003-contact-id',
+            'hasMandatActif' => false,
+            'hasEspaceDon' => true,
+        ];
+
+        $response = handle_duplicate_tax_receipt_request(new WP_REST_Request(['taxReceiptReference' => 'REF-1']));
+
+        self::assertSame(200, $response->get_status());
+        self::assertSame(['003-contact-id'], $GLOBALS['tax_receipt_fetches']);
+        self::assertCount(1, $GLOBALS['posted_salesforce_data_donor_space']);
     }
 
     /**
