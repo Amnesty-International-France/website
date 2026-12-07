@@ -387,7 +387,7 @@ add_filter('pre_http_request', function ($preempt, $args, $url) {
         $found = !preg_match('/%(?:40|2B|27)/i', $segment) && 'absent' !== $scenario
             && str_starts_with($email, 'e2e-') && str_ends_with($email, '@example.test');
         $body = $found
-            ? ['Id' => 'fake-sf-id-donor', 'isDonateur' => 'ineligible' !== $scenario, 'isMembre' => 'ineligible' !== $scenario, 'isAncienMembre' => false, 'hasMandatActif' => false, 'hasEspaceDon' => true]
+            ? ['Id' => 'fake-sf-id-donor', 'isDonateur' => 'ineligible' !== $scenario, 'isMembre' => 'ineligible' !== $scenario, 'isAncienMembre' => false, 'hasMandatActif' => false, 'hasEspaceDon' => 'ineligible' !== $scenario]
             : ['Id' => null, 'isDonateur' => null, 'isMembre' => null, 'isAncienMembre' => null, 'hasMandatActif' => null, 'hasEspaceDon' => false];
     } else {
         // Any create/update/delete call (Contact, Lead, Case, ...).
