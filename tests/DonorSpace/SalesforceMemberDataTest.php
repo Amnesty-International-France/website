@@ -438,7 +438,7 @@ final class SalesforceMemberDataTest extends TestCase
     {
         $GLOBALS['__phpunit_wp_remote_response'] = $this->response(
             200,
-            '{"Id":"contact-id","isDonateur":true,"isMembre":false,"hasMandatActif":false}'
+            '{"Id":"contact-id","isDonateur":true,"isMembre":false,"hasMandatActif":false,"hasEspaceDon":true}'
         );
 
         $sf_member = check_user_page_access();
@@ -576,7 +576,7 @@ final class SalesforceMemberDataTest extends TestCase
         $GLOBALS['__phpunit_query_vars'][$query_var] = 1;
         $GLOBALS['__phpunit_wp_remote_response'] = $this->response(
             200,
-            '{"Id":"contact-id","isDonateur":true,"isMembre":true,"hasMandatActif":false}'
+            '{"Id":"contact-id","isDonateur":true,"isMembre":true,"hasMandatActif":false,"hasEspaceDon":true}'
         );
 
         auth_my_space();
@@ -645,7 +645,7 @@ final class SalesforceMemberDataTest extends TestCase
         self::assertNotInstanceOf(WP_Error::class, $member);
         self::assertSame($response, get_object_vars($member));
         self::assertSame(null === $response['Id'], aif_is_salesforce_contact_absent($member));
-        self::assertSame(true === $response['isDonateur'] || true === $response['isMembre'], has_access_to_donation_space($member));
+        self::assertSame(true === $response['hasEspaceDon'], has_access_to_donation_space($member));
         // %40 loses known contacts in the observed Apex contract.
         self::assertSame('https://salesforce.example.test/services/apexrest/search/v1/known@example.test', $GLOBALS['__phpunit_wp_remote_calls'][0]['url']);
     }
@@ -734,6 +734,9 @@ final class SalesforceMemberDataTest extends TestCase
         yield 'absent' => [$responses['absent']];
         yield 'absent with additional metadata' => [$responses['absent'] + ['metadata' => ['schemaVersion' => 2]]];
         yield 'known but ineligible' => [$responses['ineligible']];
+        yield 'member without donation space' => [array_replace($responses['member'], ['hasEspaceDon' => false])];
+        yield 'donor without hasEspaceDon' => [array_diff_key($responses['donor'], ['hasEspaceDon' => true])];
+        yield 'donor with null hasEspaceDon' => [array_replace($responses['donor'], ['hasEspaceDon' => null])];
         yield 'ineligible with nullable ancillary flags' => [array_replace($responses['ineligible'], [
             'isAncienMembre' => null,
             'hasMandatActif' => null,
@@ -744,20 +747,22 @@ final class SalesforceMemberDataTest extends TestCase
     public static function nullableAncillaryFlags(): iterable
     {
         $responses = apexSearchFixture();
-        foreach (['donor', 'member', 'ineligible'] as $name) {
-            foreach (['isAncienMembre', 'hasMandatActif', 'hasEspaceDon'] as $field) {
-                yield $name . ' with null ' . $field => [array_replace($responses[$name], [$field => null]), 'ineligible' !== $name];
+        foreach (['donor', 'member', 'former_member', 'ineligible'] as $name) {
+            $eligible = true === $responses[$name]['hasEspaceDon'];
+            foreach (['isAncienMembre', 'hasMandatActif'] as $field) {
+                yield $name . ' with null ' . $field => [array_replace($responses[$name], [$field => null]), $eligible];
             }
+            yield $name . ' with null hasEspaceDon' => [array_replace($responses[$name], ['hasEspaceDon' => null]), false];
             yield $name . ' with all ancillary flags null' => [array_replace($responses[$name], [
                 'isAncienMembre' => null,
                 'hasMandatActif' => null,
                 'hasEspaceDon' => null,
-            ]), 'ineligible' !== $name];
+            ]), false];
         }
     }
 
     #[DataProvider('nullableAncillaryFlags')]
-    public function testNullableAncillaryFlagsDoNotChangeContactEligibility(array $response, bool $eligible): void
+    public function testNullableFlagsAreValidAndOnlyHasEspaceDonGrantsAccess(array $response, bool $eligible): void
     {
         $GLOBALS['__phpunit_wp_remote_response'] = $this->response(200, json_encode($response));
 
@@ -767,6 +772,57 @@ final class SalesforceMemberDataTest extends TestCase
         self::assertSame($response, get_object_vars($member));
         self::assertFalse(aif_is_salesforce_contact_absent($member));
         self::assertSame($eligible, has_access_to_donation_space($member));
+    }
+
+    /** AIF-467: Salesforce grants the donation space with hasEspaceDon, whatever isMembre and isDonateur say. */
+    public static function donationSpaceAccessCases(): iterable
+    {
+        $responses = apexSearchFixture();
+        yield 'former member with donation space' => [$responses['former_member'], true];
+        yield 'donor with donation space' => [$responses['donor'], true];
+        yield 'member with donation space' => [$responses['member'], true];
+        yield 'member without donation space' => [array_replace($responses['member'], ['hasEspaceDon' => false]), false];
+        yield 'donor without donation space' => [array_replace($responses['donor'], ['hasEspaceDon' => false]), false];
+        yield 'member without hasEspaceDon' => [array_diff_key($responses['member'], ['hasEspaceDon' => true]), false];
+        yield 'neither member nor donor without donation space' => [$responses['ineligible'], false];
+    }
+
+    #[DataProvider('donationSpaceAccessCases')]
+    public function testDonationSpaceAccessFollowsHasEspaceDon(array $response, bool $eligible): void
+    {
+        $GLOBALS['__phpunit_wp_remote_response'] = $this->response(200, json_encode($response));
+
+        $member = aif_validate_salesforce_member(get_salesforce_member_data('known@example.test'));
+
+        self::assertNotInstanceOf(WP_Error::class, $member);
+        self::assertFalse(aif_is_salesforce_contact_absent($member));
+        self::assertSame($eligible, has_access_to_donation_space($member));
+    }
+
+    public static function nonBooleanHasEspaceDon(): iterable
+    {
+        yield 'string true' => ['true'];
+        yield 'integer one' => [1];
+        yield 'array' => [[true]];
+        yield 'object' => [(object) ['value' => true]];
+    }
+
+    #[DataProvider('nonBooleanHasEspaceDon')]
+    public function testAccessHelperOnlyAcceptsABooleanHasEspaceDon(mixed $value): void
+    {
+        $member = (object) ['Id' => 'contact-id', 'isDonateur' => true, 'isMembre' => true, 'hasMandatActif' => false, 'hasEspaceDon' => $value];
+
+        self::assertFalse(has_access_to_donation_space($member));
+    }
+
+    public function testFormerMemberWithDonationSpaceReachesTheDonorSpace(): void
+    {
+        $GLOBALS['__phpunit_wp_remote_response'] = $this->response(200, json_encode(apexSearchFixture()['former_member']));
+
+        $sf_member = check_user_page_access();
+
+        self::assertSame('former-member-contact', $sf_member->Id);
+        self::assertSame('', aif_get_user_status($sf_member));
     }
 
     #[DataProvider('deniedApexResponses')]
