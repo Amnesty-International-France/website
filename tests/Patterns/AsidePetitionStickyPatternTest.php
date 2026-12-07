@@ -9,7 +9,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * The petition page aside shows the message of a rejected signature, read from the
- * `signature_status` the signature handler adds to its redirect.
+ * `signature_status` the signature handler adds to its redirect. It shows the form only
+ * while the signature handler accepts signatures (amnesty_is_petition_not_expired()).
  */
 #[RunTestsInSeparateProcesses]
 #[PreserveGlobalState(false)]
@@ -32,7 +33,8 @@ final class AsidePetitionStickyPatternTest extends TestCase
         require_once dirname(__DIR__, 2) . self::THEME . '/includes/petitions/signature-status.php';
 
         $GLOBALS['__phpunit_partials'] = [];
-        $GLOBALS['__phpunit_acf_field_values'][0]['date_de_fin'] = '2099-12-31';
+        $GLOBALS['__phpunit_closed_petitions'] = [];
+        $GLOBALS['__phpunit_acf_field_values'][0]['date_de_fin'] = '31.12.2099';
         $GLOBALS['__phpunit_transients']['amnesty_fiche_pays_list'] = [(object) ['ID' => 1]];
         $GLOBALS['__phpunit_post_titles'] = [1 => 'France'];
     }
@@ -106,13 +108,42 @@ final class AsidePetitionStickyPatternTest extends TestCase
 
     public function testExpiredPetitionShowsItsEndInsteadOfTheAlert(): void
     {
-        $GLOBALS['__phpunit_acf_field_values'][0]['date_de_fin'] = '2000-01-01';
+        $GLOBALS['__phpunit_acf_field_values'][0]['date_de_fin'] = '01.01.2000';
+        $GLOBALS['__phpunit_closed_petitions'] = [101];
         $_GET['signature_status'] = 'expired';
 
         $html = $this->render();
 
         self::assertSame([], self::alertContents());
         self::assertSame(1, $html->query('//div[@class="close-petition"]')->length);
+    }
+
+    /**
+     * The form follows the signature handler, not its own date comparison.
+     *
+     * @param list<int> $closed_petitions
+     */
+    #[DataProvider('formCases')]
+    public function testFormIsShownOnlyWhileThePetitionAcceptsSignatures(string $end_date, array $closed_petitions, int $forms): void
+    {
+        $GLOBALS['__phpunit_acf_field_values'][0]['date_de_fin'] = $end_date;
+        $GLOBALS['__phpunit_closed_petitions'] = $closed_petitions;
+
+        $html = $this->render();
+
+        self::assertSame($forms, $html->query('//form[@class="signature-petition-form"]')->length);
+        self::assertSame(1 - $forms, $html->query('//div[@class="close-petition"]')->length);
+    }
+
+    /**
+     * @return iterable<string, array{string, list<int>, int}>
+     */
+    public static function formCases(): iterable
+    {
+        yield 'open petition' => ['31.12.2099', [], 1];
+        // The stand-in closes the petition, whatever its date.
+        yield 'petition refusing signatures' => ['15.03.2030', [101], 0];
+        yield 'petition without end date' => ['', [], 0];
     }
 
     public function testTurnstileWidgetIsShownWhenOn(): void

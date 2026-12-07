@@ -13,8 +13,6 @@ require_once __DIR__ . '/petitions-stand-ins.php';
  */
 final class ClhGridPetitionsTest extends TestCase
 {
-    private const DAY = 86_400;
-
     protected function setUp(): void
     {
         $GLOBALS['__phpunit_clh_campaign_petitions'] = [];
@@ -22,6 +20,11 @@ final class ClhGridPetitionsTest extends TestCase
         $GLOBALS['__phpunit_acf_field_values'] = [];
         $GLOBALS['__phpunit_post_permalinks'] = [];
         $GLOBALS['__phpunit_post_thumbnail_ids'] = [];
+    }
+
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__phpunit_current_datetime']);
     }
 
     public function testValuesOfAPetition(): void
@@ -120,6 +123,31 @@ final class ClhGridPetitionsTest extends TestCase
         self::assertSame([2, 1], array_column(amnesty_get_clh_grid_petitions(), 'id'));
     }
 
+    /**
+     * Petition 1 ends on 15 March, petition 2 on 16 March.
+     *
+     * @param list<int> $order
+     */
+    #[DataProvider('midnightCases')]
+    public function testPetitionIsClosedFromMidnightInParis(string $now, array $order): void
+    {
+        $GLOBALS['__phpunit_current_datetime'] = new DateTimeImmutable($now, new DateTimeZone('Europe/Paris'));
+        $this->seedPetition(1, '15.03.2030');
+        $this->seedPetition(2, '16.03.2030');
+
+        self::assertSame($order, array_column(amnesty_get_clh_grid_petitions(), 'id'));
+    }
+
+    /**
+     * @return iterable<string, array{string, list<int>}>
+     */
+    public static function midnightCases(): iterable
+    {
+        yield 'one second before midnight: both open' => ['2030-03-14 23:59:59', [1, 2]];
+        yield 'exactly at midnight: petition 1 closed' => ['2030-03-15 00:00:00', [2, 1]];
+        yield 'still 14 March in UTC: petition 1 closed' => ['2030-03-15 00:30', [2, 1]];
+    }
+
     public function testPetitionsWithoutValidEndDateComeLastAndTiesKeepTheQueryOrder(): void
     {
         $this->seedPetition(1, '');
@@ -164,10 +192,11 @@ final class ClhGridPetitionsTest extends TestCase
     }
 
     /**
-     * An end date as ACF returns it (d.m.Y), some days from today; negative for a closed petition.
+     * An end date as ACF returns it (d.m.Y), some days from today in the site timezone;
+     * negative for a closed petition.
      */
     private static function daysFromNow(int $days): string
     {
-        return date('d.m.Y', time() + $days * self::DAY);
+        return current_datetime()->modify(sprintf('%+d days', $days))->format('d.m.Y');
     }
 }
