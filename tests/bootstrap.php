@@ -2,6 +2,9 @@
 
 declare(strict_types=1);
 
+// Like WordPress (wp-settings.php), whatever the developer's php.ini says.
+date_default_timezone_set('UTC');
+
 if (!function_exists('add_query_arg')) {
     /**
      * Minimal URL query handling for tests, including existing queries and
@@ -131,6 +134,43 @@ if (!function_exists('wp_date')) {
     function wp_date(string $format, ?int $timestamp = null): string
     {
         return date($format, $timestamp ?? time());
+    }
+}
+
+if (!function_exists('wp_timezone')) {
+    /**
+     * Stub for wp_timezone(): the site timezone of production.
+     */
+    function wp_timezone(): DateTimeZone
+    {
+        return new DateTimeZone('Europe/Paris');
+    }
+}
+
+if (!function_exists('current_datetime')) {
+    /**
+     * Stub for current_datetime(). Tests can freeze the clock via
+     * $GLOBALS['__phpunit_current_datetime']; otherwise the real time. Like WordPress,
+     * always in the site timezone.
+     */
+    function current_datetime(): DateTimeImmutable
+    {
+        return ($GLOBALS['__phpunit_current_datetime'] ?? new DateTimeImmutable('now'))->setTimezone(wp_timezone());
+    }
+}
+
+if (!function_exists('current_time')) {
+    /**
+     * Stub for current_time(): current_datetime() (above) as a MySQL datetime, a timestamp
+     * or in the given date format.
+     */
+    function current_time(string $type): int|string
+    {
+        return match ($type) {
+            'mysql' => current_datetime()->format('Y-m-d H:i:s'),
+            'timestamp', 'U' => current_datetime()->getTimestamp() + current_datetime()->getOffset(),
+            default => current_datetime()->format($type),
+        };
     }
 }
 

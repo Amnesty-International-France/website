@@ -93,6 +93,7 @@ final class ClhTunnelSignatureTest extends TestCase
         }
 
         require_once dirname(__DIR__, 2) . '/wp-content/themes/humanity-theme/includes/post-types/petitions.php';
+        require_once dirname(__DIR__, 2) . '/wp-content/themes/humanity-theme/includes/clh/helpers.php';
 
         $campaign = new WP_Post();
         $campaign->ID = 10;

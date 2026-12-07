@@ -172,7 +172,6 @@
 <violation file="wp-content/themes/humanity-theme/patterns/page-tunnel-clh-content.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="4e990abf3ff75ee38e5b0fc1023c3399de22dd12"/>
 <violation file="wp-content/themes/humanity-theme/patterns/page-tunnel-clh-content.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="b32c2f0b4db6363780109c294b82cbba19dda76d"/>
 <violation file="wp-content/themes/humanity-theme/patterns/page-tunnel-clh-content.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="c01b86eac06440154a60e0e05de9204f8894a206"/>
-<violation file="wp-content/themes/humanity-theme/patterns/petition-content.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="3546c5c6eee51981aee44d514f20182f943bc349"/>
 <violation file="wp-content/themes/humanity-theme/patterns/petition-content.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="6a15187e5984362f9a905c11f70970d09771c0f5"/>
 <violation file="wp-content/themes/humanity-theme/patterns/petition-thanks.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="14ccf9e22564a51184b51a6940e9f9b73bad027a"/>
 <violation file="wp-content/themes/humanity-theme/patterns/petition-thanks.php" sniff="WordPress.Security.EscapeOutput.OutputNotEscaped" signature="41b96fc5d1fc696d34f843e7448e7d058ed594b5"/>
