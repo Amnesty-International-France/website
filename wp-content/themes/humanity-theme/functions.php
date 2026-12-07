@@ -363,6 +363,7 @@ require_once realpath(__DIR__. '/includes/jetpack/jetpack-modules.php');
 require_once realpath(__DIR__ . '/includes/jetpack/contact-form.php');
 require_once realpath(__DIR__ . '/includes/jetpack/go-back-message.php');
 require_once realpath(__DIR__ . '/includes/jetpack/search-redirect.php');
+require_once realpath(__DIR__ . '/includes/jetpack/search-post-type-badge.php');
 require_once realpath(__DIR__ . '/includes/jetpack/image-cdn.php');
 // endregion jetpack
 
