@@ -186,21 +186,39 @@ Merging into `prod` deploys within about a minute, with no approval step, and ru
 `wp update-db-schema` and a Cloudflare purge. Merge when someone can check prod right
 after.
 
-Merge it only when every ticket with changes on `main` that are not on `prod` is in
-« Ready to MEP » on the TMA board, or past it (« À tester Prod » and later). Changes
-with no ticket, such as dependency updates, CI or configuration, count as ready once
-merged on `main`. List those changes with:
+#### When to release
+
+The ticket status on the TMA board decides. A release ships all of `main`: merge the
+release PR only when every ticket with changes on `main` that are not on `prod` is in
+« Ready to MEP », « À tester Prod » or « Done ». Changes with no ticket, such as CI,
+configuration or documentation, count as ready once merged on `main`. So do dependency
+updates, whatever the column of their ticket. List the changes with:
 
 ```bash
 git fetch origin && git log --first-parent --oneline origin/prod..origin/main
 ```
 
-#### When some tickets are not ready
+A PR names its ticket in its branch name, its commits, its description or one of its
+comments. Search for both cases: `AIF-439` and `aif-439`.
 
-To ship the ready tickets without the others:
+#### When a ticket is not ready
+
+- Not validated yet (up to « À tester Release »): the release waits for it. Do not
+  cherry-pick the other tickets around it, as each cherry-picked release widens the gap
+  between `main` and `prod`.
+- In « Blocked »: ask Amnesty to unblock it or to cancel it. The release waits for
+  their decision.
+- In « Canceled »: revert every PR of the ticket on `main` through a PR to `main`, then
+  release once the other tickets are ready. For a PR merged with a merge commit, use
+  `git revert --mainline 1 <sha>`.
+
+#### Urgent hotfix
+
+Only for a fix that cannot wait for the next release:
 
 1. Create a branch from `prod`, for example `hotfix/mep-YYYY-MM-DD-prod`.
-2. Cherry-pick the commits of the ready tickets from `main` with `git cherry-pick -x`.
+2. Once the fix's ticket is in « Ready to MEP », cherry-pick its commits from `main` with
+   `git cherry-pick -x`.
    A squash-merged PR has a single commit to pick; for a PR merged with a merge commit,
    pick the merge itself with `git cherry-pick -x -m 1 <sha>`.
 3. Open a PR to `prod` listing the tickets and the cherry-picked PRs (example: #1374).
@@ -209,9 +227,6 @@ To ship the ready tickets without the others:
    (example: #1375). Merge it with « Create a merge commit », so that `prod` stays an
    ancestor of `main`. It changes no files, as the content is already on `main` under
    other hashes.
-
-The cherry-picked commits then appear again in the next release PR, with no change to
-the code.
 
 ### PHPCS security sniffs
 
