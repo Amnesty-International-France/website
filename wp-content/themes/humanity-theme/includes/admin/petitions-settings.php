@@ -8,7 +8,7 @@ function petition_add_settings_page()
 {
     add_submenu_page(
         'edit.php?post_type=petition',
-        'Réglages Petition',
+        'Réglages Pétition',
         'Réglages',
         'manage_options',
         'petition_settings',
@@ -27,7 +27,7 @@ function petition_settings_page_callback()
 
     $donate_label = get_option('petition_donate_button_label', 'Faire un don');
 
-    echo '<div class="wrap"><h1>Réglages pour les Petitions</h1>';
+    echo '<div class="wrap"><h1>Réglages pour les Pétitions</h1>';
     echo '<form method="post">';
     wp_nonce_field('save_petition_settings', 'petition_settings_nonce');
 

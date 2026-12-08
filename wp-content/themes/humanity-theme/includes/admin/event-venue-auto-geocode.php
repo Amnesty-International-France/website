@@ -7,7 +7,7 @@ add_action(
     function () {
         add_meta_box(
             '_VenueLatitude',
-            'Latitude du lieux',
+            'Latitude du lieu',
             'render_venue_latitude',
             'tribe_venue',
             'side',
@@ -21,7 +21,7 @@ add_action(
     function () {
         add_meta_box(
             '_VenueLongitude',
-            'Longitude du lieux',
+            'Longitude du lieu',
             'render_venue_longitude',
             'tribe_venue',
             'side',

@@ -35,7 +35,7 @@ if (count($tax_reciept) > 0) {
 
 aif_include_partial('alert', [
     'content' => "Pour information, les reçus fiscaux annuels seront disponibles à la fin du premier trimestre suivant l'année de vos dons.",
-    'additional_content' => "Pour toutes questions ou modifications sur vos dons et/ou adhésion <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>",
+    'additional_content' => "Pour toute question ou modification concernant vos dons et/ou votre adhésion, <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>",
 ]);
 ?>
 
@@ -57,7 +57,7 @@ aif_include_partial('alert', [
 $url = esc_url(get_permalink(get_page_by_path('mon-espace/mes-dons/mes-demandes')));
 					    aif_include_partial('alert', [
 					        'title' => 'Votre demande a bien été prise en compte',
-					        'content' => "L'envoi de votre reçu fiscal n'est pas immédiat. Vous le receverez d'ici quelques minutes dans votre boîte email.",
+					        'content' => "L'envoi de votre reçu fiscal n'est pas immédiat. Vous le recevrez d'ici quelques minutes dans votre boîte email.",
 					        'additional_content' => "Vous pouvez voir le suivi du traitement de vos demandes sur la page  <a class='aif-link--secondary' href='{$url}'> Mes demandes. </a>",
 					        'state' => 'success',
 					    ]);
@@ -103,7 +103,7 @@ $url = esc_url(get_permalink(get_page_by_path('mon-espace/mes-dons/mes-demandes'
 				<?php endforeach ?>
 
 				<?php else: ?>
-					<p>Vous n'avez pas encore de reçu fiscaux</p>
+					<p>Vous n'avez pas encore de reçus fiscaux</p>
 				<?php endif; ?>
 
 				<?php
@@ -113,7 +113,7 @@ aif_include_partial('alert', ['content' => $content, ]);
 $url = esc_url(add_query_arg([
     'subject' =>  'Mes reçus fiscaux',
 ], get_permalink(get_page_by_path('mon-espace/mes-dons/nous-contacter'))));
-$content2 = "Le montant de votre abonnement au magazine la Chronique n’est pas déductible des impôts. Pour toutes autres demandes concernant vos reçus fiscaux, <a class='aif-link--secondary' title='contacter le service SMD d’Amnesty France' href='{$url}'>contactez-nous </a>";
+$content2 = "Le montant de votre abonnement au magazine la Chronique n’est pas déductible des impôts. Pour toute autre demande concernant vos reçus fiscaux, <a class='aif-link--secondary' title='contacter le service SMD d’Amnesty France' href='{$url}'>contactez-nous </a>";
 
 aif_include_partial('alert', ['content' => $content2, ]);
 ?>

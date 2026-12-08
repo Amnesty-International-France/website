@@ -9,6 +9,6 @@
 
 if (isset($_GET['success']) && $_GET['success'] === 'true') {
     echo '<div class="form-mess success" >
-    Votre inscription est bien prise en compte .
+    Votre inscription est bien prise en compte.
     </div >';
 }

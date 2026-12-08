@@ -187,7 +187,7 @@ aif_include_partial('info-message', [
 				<input placeholder="N° et nom de la rue" autocomplete="street-address" name="Adresse_Ligne_4__c"
 					class="aif-input" required aria-required="" id="street-address" type="text"
 					value="<?php echo esc_attr($sf_user->Adresse_Ligne_4__c); ?>" />
-				<label for="address-level3">Complément adresse</label>
+				<label for="address-level3">Complément d’adresse</label>
 				<input placeholder="N° d'appartement, étage, bâtiment" autocomplete="address-level3"
 					name="Adresse_Ligne_3__c" class="aif-input" id="address-level3" type="text"
 					value="<?php echo esc_attr($sf_user->Adresse_Ligne_3__c); ?>" />
@@ -210,7 +210,7 @@ aif_include_partial('info-message', [
 						<?php if (isset($sf_user->Pays__c)) {
 						    echo esc_html($sf_user->Pays__c);
 						} else {
-						    echo 'Sélectionner votre Pays';
+						    echo 'Sélectionnez votre pays';
 						} ?>
 					</button>
 

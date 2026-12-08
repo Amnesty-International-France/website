@@ -136,7 +136,7 @@ class Taxonomy_Combats extends Taxonomy
             /* translators: [admin] */
             'search_items'          => __('Recherche par Combat', 'amnesty'),
             /* translators: [admin] */
-            'all_items'             => __('Tout les combats', 'amnesty'),
+            'all_items'             => __('Tous les combats', 'amnesty'),
             /* translators: [admin] */
             'parent_item'           => __('Combat parent', 'amnesty'),
             /* translators: [admin] */

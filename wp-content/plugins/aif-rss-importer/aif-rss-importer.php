@@ -135,7 +135,7 @@ function aifrss_import_rss_feed(): int
 {
     $post_type = 'press-release';
     if (!post_type_exists($post_type)) {
-        update_option('aifrss_last_error', 'Le type de poste "communiqué de presse" n\'existe pas ! Les imports ne fonctionneront pas !');
+        update_option('aifrss_last_error', 'Le type de contenu "communiqué de presse" n\'existe pas ! Les imports ne fonctionneront pas !');
         return 0;
     }
 

@@ -117,7 +117,7 @@ function aif_donor_space_create_pages()
                     ],
                 ],
                 'boite-a-outils' => [
-                    'title' => 'Boite à outils',
+                    'title' => 'Boîte à outils',
                     'children' => [
                         'ressources-militants' => ['title' => 'Ressources militants'],
                         'se-former' => ['title' => 'Se former'],

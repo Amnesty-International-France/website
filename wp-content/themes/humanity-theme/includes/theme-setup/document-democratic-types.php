@@ -7,11 +7,11 @@ if (!function_exists('setup_document_democratic_types')) {
             'Documents préparatoires' => 'documents-preparatoires',
             'Candidatures' => 'candidatures',
             'Formulaires' => 'formulaires',
-            'Procès verbaux' => 'proces-verbaux',
+            'Procès-verbaux' => 'proces-verbaux',
             'Comptes-rendus' => 'comptes-rendus',
             'Délibérations' => 'deliberations',
             'Chartes et protocoles' => 'chartes-et-protocoles',
-            'Politiques et stratégues' => 'politiques-et-strategies',
+            'Politiques et stratégies' => 'politiques-et-strategies',
             'Autres' => 'autres',
         ];
 
