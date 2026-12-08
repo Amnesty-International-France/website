@@ -178,9 +178,9 @@ to reach the Infomaniak server.
 
 ### Releasing `main` to `prod`
 
-A release is a PR from `main` to `prod`, titled `MEP du DD/MM/YYYY`. Merge it with
-« Create a merge commit »: a squash creates a commit that exists only on `prod`, so
-`prod` is no longer an ancestor of `main` and the next release PR can conflict.
+A release is a PR from `main` to `prod`, titled `MEP du DD/MM/YYYY` (example: #1432).
+Merge it with « Create a merge commit »: a squash creates a commit that exists only on
+`prod`, so `prod` is no longer an ancestor of `main` and the next release PR can conflict.
 
 Merging into `prod` deploys within about a minute, with no approval step, and runs
 `wp update-db-schema` and a Cloudflare purge. Merge when someone can check prod right
