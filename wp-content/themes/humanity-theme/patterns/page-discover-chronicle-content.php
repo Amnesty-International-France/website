@@ -92,7 +92,7 @@ if (isset($_POST['sign_discover_chronicle'])) {
                 if ($inscription_chronique_success): ?>
 					<p>Votre demande a bien été prise en compte.</p>
 				<?php else: ?>
-					<p>Une demande a déjà été envoyé.</p>
+					<p>Une demande a déjà été envoyée.</p>
 				<?php endif; ?>
 			</div>
 		</div>

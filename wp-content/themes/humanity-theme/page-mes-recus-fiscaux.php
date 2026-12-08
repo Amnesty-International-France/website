@@ -56,7 +56,7 @@ aif_include_partial('alert', [
 								<?php
 $url = esc_url(get_permalink(get_page_by_path('mon-espace/mes-dons/mes-demandes')));
 					    aif_include_partial('alert', [
-					        'title' => 'Votre demande à bien été prise en compte',
+					        'title' => 'Votre demande a bien été prise en compte',
 					        'content' => "L'envoi de votre reçu fiscal n'est pas immédiat. Vous le receverez d'ici quelques minutes dans votre boîte email.",
 					        'additional_content' => "Vous pouvez voir le suivi du traitement de vos demandes sur la page  <a class='aif-link--secondary' href='{$url}'> Mes demandes. </a>",
 					        'state' => 'success',
