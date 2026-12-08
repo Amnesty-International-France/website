@@ -152,7 +152,7 @@ aif_include_partial('info-message', [
     'content' => "Votre email sert d’identifiant pour votre compte Mon Espace. Pour le modifier, <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>."]); ?>
 
 				<fieldset class="aif-flex aif-fieldset">
-					<legend class="aif-fieldset__legend">Civilité (obligatoire)<legend>
+					<legend class="aif-fieldset__legend">Civilité (obligatoire)</legend>
 					<div class="aif-radio-button-container">
 						<div class="aif-radio-button-container__button">
 							<input
@@ -176,7 +176,7 @@ aif_include_partial('info-message', [
 				</fieldset>
 
 				<label for="firstname">Prénom (obligatoire)</label>
-				<input placeholder="Prénom" autocomplete="gi<dven-name" name="FirstName" class="aif-input" required
+				<input placeholder="Prénom" autocomplete="given-name" name="FirstName" class="aif-input" required
 					aria-required="" id="firstname" read type="text"
 					value="<?php echo esc_attr($sf_user->FirstName); ?>" />
 				<label for="lastname">Nom (obligatoire)</label>
