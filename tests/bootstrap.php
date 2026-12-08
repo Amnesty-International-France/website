@@ -80,6 +80,11 @@ if (!class_exists('WP_CLI')) {
             $GLOBALS['__phpunit_wp_cli_messages'][] = ['level' => 'success', 'message' => $message];
         }
 
+        public static function warning(string $message): void
+        {
+            $GLOBALS['__phpunit_wp_cli_messages'][] = ['level' => 'warning', 'message' => $message];
+        }
+
         public static function add_command(string $name, callable|object $callable): void
         {
         }
@@ -730,6 +735,8 @@ if (!class_exists('wpdb')) {
     {
         public string $prefix = 'wp_';
         public string $options = 'wp_options';
+        public string $posts = 'wp_posts';
+        public string $postmeta = 'wp_postmeta';
         public int $insert_id = 0;
 
         /** @var array<int,array<string,mixed>> */
