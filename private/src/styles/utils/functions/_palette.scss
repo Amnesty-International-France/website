@@ -19,9 +19,9 @@
     @if map-has-key(map-get($palettes, $palette), $tone) {
       @return map-get(map-get($palettes, $palette), $tone);
     } @else {
-      @warn "`#{$tone}` is not a valid tone in the `#{$palette}` palette.";
+      @warn '`#{$tone}` is not a valid tone in the `#{$palette}` palette.';
     }
   } @else {
-    @warn "`#{$palette}` is not a palette.";
+    @warn '`#{$palette}` is not a palette.';
   }
 }
