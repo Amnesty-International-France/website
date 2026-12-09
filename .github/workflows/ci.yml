@@ -58,6 +58,11 @@ jobs:
       - name: Install frontend dependencies
         working-directory: private
         run: yarn install --immutable
+      # Checks formatting (oxfmt), then ESLint and Stylelint. `yarn build` below also lints the files
+      # it bundles; this step fails earlier and also covers `tests/` and unbundled scripts.
+      - name: Lint frontend code
+        working-directory: private
+        run: yarn lint
       - name: Build frontend assets
         working-directory: private
         run: yarn build
