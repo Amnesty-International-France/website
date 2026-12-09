@@ -4,7 +4,8 @@ export { expect };
 
 // Unique-enough email for tests that need one to avoid colliding with a
 // previous run's data (e.g. Salesforce Contact lookups keyed by email).
-export const uniqueEmail = () => `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
+export const uniqueEmail = () =>
+  `e2e-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
 
 export const test = base.extend({
   gotoWithoutCookieOverlay: async ({ page }, use) => {
@@ -33,11 +34,14 @@ export const test = base.extend({
   // destructure this fixture would otherwise fall back to a shared "default"
   // bucket server-side, silently reintroducing the interleaving this exists
   // to prevent.
-  salesforceTestId: [async ({ context }, use, testInfo) => {
-    const testId = testInfo.testId;
-    await context.setExtraHTTPHeaders({ 'X-AIF-E2E-Test-Id': testId });
-    await use(testId);
-  }, { auto: true }],
+  salesforceTestId: [
+    async ({ context }, use, testInfo) => {
+      const testId = testInfo.testId;
+      await context.setExtraHTTPHeaders({ 'X-AIF-E2E-Test-Id': testId });
+      await use(testId);
+    },
+    { auto: true },
+  ],
 
   // The exit popin's inactivity timer runs on touch devices (mobile-chromium),
   // and Playwright's clicks do not reset it: a spec staying 10 s on a page
@@ -46,17 +50,20 @@ export const test = base.extend({
   // test.use({ exitPopinAlreadyShown: false }).
   exitPopinAlreadyShown: [true, { option: true }],
 
-  exitPopinFlag: [async ({ context, exitPopinAlreadyShown }, use) => {
-    if (exitPopinAlreadyShown) {
-      await context.addInitScript(() => {
-        try {
-          // Same key as STORAGE_KEY in src/scripts/modules/exit-popin.js.
-          window.sessionStorage.setItem('aif_exit_popin_shown', 'true');
-        } catch {
-          // Opaque-origin frames (about:blank, sandboxed iframes) have no storage.
-        }
-      });
-    }
-    await use();
-  }, { auto: true }],
+  exitPopinFlag: [
+    async ({ context, exitPopinAlreadyShown }, use) => {
+      if (exitPopinAlreadyShown) {
+        await context.addInitScript(() => {
+          try {
+            // Same key as STORAGE_KEY in src/scripts/modules/exit-popin.js.
+            window.sessionStorage.setItem('aif_exit_popin_shown', 'true');
+          } catch {
+            // Opaque-origin frames (about:blank, sandboxed iframes) have no storage.
+          }
+        });
+      }
+      await use();
+    },
+    { auto: true },
+  ],
 });
