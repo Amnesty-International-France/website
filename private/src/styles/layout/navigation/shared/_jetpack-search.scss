@@ -114,3 +114,16 @@ button[aria-label='Fermer les résultats de recherche'].jetpack-instant-search__
   button.jetpack-instant-search__scroll-button {
   color: var(--wp--preset--color--black) !important;
 }
+
+.jetpack-instant-search__search-result-expanded__title::before {
+  display: table;
+  margin-bottom: 10px;
+  padding: 5px 10px;
+  font-family: var(--wp--preset--font-family--secondary);
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1.2;
+  text-transform: uppercase;
+  color: var(--wp--preset--color--black);
+  background-color: var(--wp--preset--color--primary);
+}

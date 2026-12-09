@@ -29,6 +29,7 @@ web.config
 /wp-content/index.php
 /wp-content/languages/*
 /wp-content/mu-plugins/*
+!/wp-content/mu-plugins/aif-sentry-production-only.php
 /wp-content/plugins/*
 /wp-content/themes/humanity-theme/assets/fonts/*
 /wp-content/themes/humanity-theme/assets/images/*
