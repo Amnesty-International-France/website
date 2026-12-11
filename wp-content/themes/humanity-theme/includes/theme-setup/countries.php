@@ -19,7 +19,7 @@ if (!function_exists('setup_countries')) {
             'Australie' => ['slug' => 'australie'],
             'Autriche' => ['slug' => 'autriche'],
             'Azerbaïdjan' => ['slug' => 'azerbaidjan'],
-            'Bahrein' => ['slug' => 'bahrein'],
+            'Bahreïn' => ['slug' => 'bahrein'],
             'Bangladesh' => ['slug' => 'bangladesh'],
             'Bélarus' => ['slug' => 'belarus'],
             'Belgique' => ['slug' => 'belgique'],

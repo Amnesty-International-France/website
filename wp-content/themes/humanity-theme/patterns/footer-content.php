@@ -296,7 +296,7 @@ if (!amnesty_is_clh_petition_tunnel_page($queried_object instanceof WP_Post ? $q
             <?php
             endforeach; ?>
             <li class="child">
-                <a class="ot-sdk-show-settings" style="cursor: pointer">Paramètrer les cookies</a>
+                <a class="ot-sdk-show-settings" style="cursor: pointer">Paramétrer les cookies</a>
             </li>
         </ul>
     <?php

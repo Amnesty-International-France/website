@@ -1592,7 +1592,7 @@ add_action(
                     ],
                     [
                         'key'               => 'field_689da0c9ea0f8',
-                        'label'             => 'Lien du boutton',
+                        'label'             => 'Lien du bouton',
                         'name'              => 'btn_link',
                         'aria-label'        => '',
                         'type'              => 'text',

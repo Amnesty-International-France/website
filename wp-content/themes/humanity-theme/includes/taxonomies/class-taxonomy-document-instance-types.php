@@ -175,7 +175,7 @@ class Taxonomy_Document_Instance_Types extends Taxonomy
             /* translators: [admin] */
             'add_or_remove_items'   => __('Ajouter ou enlever un type instance', 'amnesty'),
             /* translators: [admin] */
-            'choose_from_most_used' => __('Choisir parmi les types instance les plus fréquentes', 'amnesty'),
+            'choose_from_most_used' => __('Choisir parmi les types instance les plus fréquents', 'amnesty'),
             /* translators: [admin] */
             'not_found'             => __('Aucun type instance trouvé.', 'amnesty'),
             /* translators: [admin] */

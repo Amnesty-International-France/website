@@ -160,9 +160,9 @@ class Taxonomy_Landmark_Categories extends Taxonomy
             /* translators: [admin] */
             'all_items'             => __('Toutes les catégories', 'amnesty'),
             /* translators: [admin] */
-            'parent_item'           => __('Catégorie parent', 'amnesty'),
+            'parent_item'           => __('Catégorie parente', 'amnesty'),
             /* translators: [admin] */
-            'parent_item_colon'     => __('Catégorie parent:', 'amnesty'),
+            'parent_item_colon'     => __('Catégorie parente:', 'amnesty'),
             /* translators: [admin] */
             'edit_item'             => __('Modifier la catégorie', 'amnesty'),
             /* translators: [admin] */
@@ -178,11 +178,11 @@ class Taxonomy_Landmark_Categories extends Taxonomy
             /* translators: [admin] */
             'choose_from_most_used' => __('Choisir parmi les Catégories les plus fréquentes', 'amnesty'),
             /* translators: [admin] */
-            'not_found'             => __('Aucune Catégorie trouvé.', 'amnesty'),
+            'not_found'             => __('Aucune Catégorie trouvée.', 'amnesty'),
             /* translators: [admin] */
             'no_terms'              => __('Aucune Catégorie', 'amnesty'),
             /* translators: [admin] */
-            'items_list_navigation' => __('Navigation dans la liste des Catégorie', 'amnesty'),
+            'items_list_navigation' => __('Navigation dans la liste des Catégories', 'amnesty'),
             /* translators: [admin] */
             'items_list'            => __('Liste des Catégories', 'amnesty'),
             /* translators: [admin] Tab heading when selecting from the most used terms. */

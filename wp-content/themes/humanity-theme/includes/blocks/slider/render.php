@@ -69,7 +69,7 @@ if (!function_exists('render_slider_block')) {
                     case 'training': return 'Voir toutes les formations';
                     case 'edh': return 'Voir toutes les ressources pédagogiques';
                     case 'petition': return 'Voir toutes les pétitions';
-                    case 'document': return 'Voir touts les documents';
+                    case 'document': return 'Voir tous les documents';
                     default: return 'Voir tous les articles';
                 }
             }
