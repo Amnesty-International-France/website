@@ -1,6 +1,6 @@
 export const CONTAINER_ID = 'onetrust-consent-sdk';
 export const CHECK_INTERVAL = 500;
-export const STUCK_CHECKS = 3;
+export const READY_CHECKS = 3;
 export const MAX_CHECKS = 60;
 export const MAX_LOAD_CALLS = 5;
 
@@ -9,7 +9,7 @@ const isReady = () =>
 
 const cookieBanner = () => {
   let checks = 0;
-  let stuckChecks = 0;
+  let readyChecks = 0;
   let loadCalls = 0;
 
   const timer = setInterval(() => {
@@ -24,11 +24,12 @@ const cookieBanner = () => {
       return;
     }
 
-    stuckChecks += 1;
-    if (stuckChecks % STUCK_CHECKS !== 0 || loadCalls >= MAX_LOAD_CALLS) return;
+    readyChecks += 1;
+    if (readyChecks % READY_CHECKS !== 0) return;
 
     loadCalls += 1;
     window.OneTrust.LoadBanner();
+    if (loadCalls >= MAX_LOAD_CALLS) clearInterval(timer);
   }, CHECK_INTERVAL);
 };
 
