@@ -373,6 +373,7 @@ require_once realpath(__DIR__ . '/includes/jetpack/image-cdn.php');
 // region my-space
 require_once realpath(__DIR__ . '/includes/my-space/breadcrumb.php');
 require_once realpath(__DIR__ . '/includes/my-space/template.php');
+require_once realpath(__DIR__ . '/includes/my-space/search.php');
 // endregion my-space
 
 /**
