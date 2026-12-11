@@ -16,7 +16,7 @@ $args = [
         [
             'key' => 'date_de_fin',
             'value' => current_time('Y-m-d'),
-            'compare' => '>=',
+            'compare' => '>',
             'type' => 'DATE',
         ],
     ],

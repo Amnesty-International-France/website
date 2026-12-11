@@ -128,6 +128,17 @@ if (!function_exists('get_salesforce_user_with_email')) {
     }
 }
 
+if (!function_exists('amnesty_is_petition_not_expired')) {
+    /**
+     * Open unless a test lists the petition in $GLOBALS['__phpunit_closed_petitions'].
+     * The end-date rule itself is tested in tests/Petitions/PetitionEndDateTest.php.
+     */
+    function amnesty_is_petition_not_expired(int $petition_id): bool
+    {
+        return !in_array($petition_id, $GLOBALS['__phpunit_closed_petitions'] ?? [], true);
+    }
+}
+
 if (!function_exists('get_template_directory')) {
     function get_template_directory(): string
     {

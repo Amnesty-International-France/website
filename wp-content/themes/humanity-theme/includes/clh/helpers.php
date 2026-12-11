@@ -58,24 +58,29 @@ if (!function_exists('amnesty_clh_percentage')) {
 
 if (!function_exists('amnesty_get_clh_petition_end_timestamp')) {
     /**
-     * End date of a petition, from its ACF field "date_de_fin" (returned as d.m.Y), to
-     * order petitions by end date.
+     * End date of a petition, from its ACF field "date_de_fin", to order petitions by end
+     * date and to close them. ACF returns it as d.m.Y, or as stored (Ymd) for a post without
+     * the field reference, such as an imported one. Y-m-d is also read, as strtotime() did.
      *
      * @param int $petition_id the petition ID
      *
-     * @return int|null Unix timestamp of the start of that day, in PHP's default timezone;
+     * @return int|null Unix timestamp of the start of that day, in the site timezone;
      *                  null when the date is empty or invalid (e.g. 31.02.2026)
      */
     function amnesty_get_clh_petition_end_timestamp(int $petition_id): ?int
     {
-        $end_date = DateTimeImmutable::createFromFormat('!d.m.Y', (string) get_field('date_de_fin', $petition_id));
+        $value = (string) get_field('date_de_fin', $petition_id);
 
-        // createFromFormat() rolls an impossible day over to the next month, with a warning.
-        if ($end_date === false || (DateTimeImmutable::getLastErrors()['warning_count'] ?? 0) > 0) {
-            return null;
+        foreach (['!d.m.Y', '!Ymd', '!Y-m-d'] as $format) {
+            $end_date = DateTimeImmutable::createFromFormat($format, $value, wp_timezone());
+
+            // createFromFormat() rolls an impossible day over to the next month, with a warning.
+            if ($end_date !== false && (DateTimeImmutable::getLastErrors()['warning_count'] ?? 0) === 0) {
+                return $end_date->getTimestamp();
+            }
         }
 
-        return $end_date->getTimestamp();
+        return null;
     }
 }
 
@@ -215,7 +220,7 @@ if (!function_exists('amnesty_get_clh_grid_petitions')) {
     function amnesty_get_clh_grid_petitions(): array
     {
         $petitions = amnesty_get_clh_campaign_petitions();
-        $now = time();
+        $now = current_datetime()->getTimestamp();
         $sort_keys = array_map(
             static function ($petition) use ($now): array {
                 $end = amnesty_get_clh_petition_end_timestamp((int) $petition->ID);

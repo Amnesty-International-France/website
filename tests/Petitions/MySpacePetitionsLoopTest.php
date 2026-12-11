@@ -42,13 +42,6 @@ if (!function_exists('get_query_var')) {
     }
 }
 
-if (!function_exists('current_time')) {
-    function current_time(string $type): string
-    {
-        return date($type);
-    }
-}
-
 if (!function_exists('the_title')) {
     function the_title(): void
     {
@@ -111,9 +104,16 @@ final class MySpacePetitionsLoopTest extends TestCase
         unset($GLOBALS['is_my_space_petitions_loop']);
     }
 
-    public function testQueriesActivePetitionsOrderedByClosestEndDate(): void
+    protected function tearDown(): void
+    {
+        unset($GLOBALS['__phpunit_current_datetime']);
+    }
+
+    public function testQueriesPetitionsEndingAfterTodayOrderedByClosestEndDate(): void
     {
         $GLOBALS['__phpunit_query_vars']['paged'] = 2;
+        // Already 15 March in Paris, still 14 March in UTC.
+        $GLOBALS['__phpunit_current_datetime'] = new DateTimeImmutable('2030-03-15 00:30', new DateTimeZone('Europe/Paris'));
 
         ob_start();
         require dirname(__DIR__, 2) . '/wp-content/themes/humanity-theme/patterns/petitions-loop.php';
@@ -134,8 +134,8 @@ final class MySpacePetitionsLoopTest extends TestCase
             [
                 [
                     'key' => 'date_de_fin',
-                    'value' => current_time('Y-m-d'),
-                    'compare' => '>=',
+                    'value' => '2030-03-15',
+                    'compare' => '>',
                     'type' => 'DATE',
                 ],
             ],

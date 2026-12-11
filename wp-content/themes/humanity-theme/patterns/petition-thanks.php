@@ -154,7 +154,7 @@ $random_petition = new WP_Query([
         [
             'key'     => 'date_de_fin',
             'value'   => $today,
-            'compare' => '>=',
+            'compare' => '>',
             'type'    => 'DATE',
         ],
     ],
