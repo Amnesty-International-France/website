@@ -14,6 +14,9 @@
         <testsuite name="Newsletter">
             <directory>tests/Newsletter</directory>
         </testsuite>
+        <testsuite name="MySpace">
+            <directory>tests/MySpace</directory>
+        </testsuite>
         <testsuite name="Petitions">
             <directory>tests/Petitions</directory>
         </testsuite>

@@ -46,6 +46,7 @@ import initJetpackForm from './modules/Form/jetpack-forms';
 import edhFilters from './modules/search-filters-edh';
 import mySpaceMenu from './modules/my-space-menu';
 import mySpaceMobileMenu from './modules/my-space-mobile-menu';
+import mySpaceSearch from './modules/my-space-search';
 import { pageMenu, stickyMenu } from './modules/page-menu';
 import sliderBlock from './modules/slider';
 import changezLeurHistoireSlider from './modules/changez-leur-histoire-slider';
@@ -107,6 +108,7 @@ const App = () => {
   hoverDonationMenu();
   mySpaceMenu();
   mySpaceMobileMenu();
+  mySpaceSearch();
   pageMenu();
   stickyMenu();
   sliderBlock();

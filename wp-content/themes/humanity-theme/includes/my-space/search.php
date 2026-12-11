@@ -1,0 +1,570 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * AIF-440: full-text search of Mon espace.
+ *
+ * Two groups of results, each from its own WP_Query:
+ * - contents: the pages under "mon-espace", Mon espace news, trainings and the
+ *   petitions listed in Mon espace, searched on title and text;
+ * - documents: the private documents, searched on title and Extrait.
+ *
+ * Neither group goes through WordPress' "s" search: the theme narrows every
+ * "s" search to the title (search_by_title_only in
+ * includes/features/search/class-search-filters.php), and the shared
+ * posts_search filter of includes/post-types/document.php does the same for
+ * documents, which the Ressources searches rely on. Both groups use their own
+ * query vars and posts_where clause instead.
+ */
+
+const AIF_MY_SPACE_SEARCH_PER_PAGE = 10;
+const AIF_MY_SPACE_SEARCH_MAX_RESULTS = 200;
+const AIF_MY_SPACE_SEARCH_QUERY_VAR = 'aif_my_space_search';
+const AIF_MY_SPACE_SEARCH_MAX_WORDS = 10;
+
+/** Post types searched in the contents group, with their badge label. */
+const AIF_MY_SPACE_SEARCH_CONTENT_TYPES = [
+    'page'                 => 'Page',
+    'actualities-my-space' => 'Actualité',
+    'training'             => 'Formation',
+    'petition'             => 'Pétition',
+];
+
+/** Taxonomies giving a document its category, in order of precedence. */
+const AIF_MY_SPACE_SEARCH_DOCUMENT_TAXONOMIES = [
+    'document_militant_type',
+    'document_democratic_type',
+    'document_instance_type',
+    'document_type',
+];
+
+/** Access level carried by every result while Mon espace is reserved to members. */
+const AIF_MY_SPACE_SEARCH_ACCESS_MEMBER = 'member';
+
+if (!function_exists('aif_my_space_search_limit')) {
+    /**
+     * Number of results to show in a group, from the "pages" or "documents"
+     * URL parameter: a multiple of 10, at least 10, at most 200.
+     */
+    function aif_my_space_search_limit(mixed $raw): int
+    {
+        $limit = is_numeric($raw) ? (int) $raw : 0;
+        $limit = (int) (ceil($limit / AIF_MY_SPACE_SEARCH_PER_PAGE) * AIF_MY_SPACE_SEARCH_PER_PAGE);
+
+        return max(AIF_MY_SPACE_SEARCH_PER_PAGE, min(AIF_MY_SPACE_SEARCH_MAX_RESULTS, $limit));
+    }
+}
+
+if (!function_exists('aif_my_space_search_page_ids')) {
+    /**
+     * IDs of the pages of Mon espace: "mon-espace" and all its descendants.
+     *
+     * @return int[]
+     */
+    function aif_my_space_search_page_ids(): array
+    {
+        $root = get_page_by_path('mon-espace');
+        if (!$root) {
+            return [];
+        }
+
+        $children = get_pages(
+            [
+                'child_of'    => $root->ID,
+                'post_status' => 'publish',
+            ]
+        );
+
+        return array_merge([(int) $root->ID], array_map(static fn ($page) => (int) $page->ID, $children ?: []));
+    }
+}
+
+if (!function_exists('aif_my_space_search_query_args')) {
+    /**
+     * WP_Query arguments of a search group.
+     *
+     * @param string $group 'contents' or 'documents'
+     *
+     * @return array<string,mixed>
+     */
+    function aif_my_space_search_query_args(string $term, string $group, int $limit): array
+    {
+        $args = [
+            'post_status'                 => 'publish',
+            'posts_per_page'              => $limit,
+            'ignore_sticky_posts'         => true,
+            'no_found_rows'               => false,
+            'aif_my_space_search_term'    => $term,
+            AIF_MY_SPACE_SEARCH_QUERY_VAR => $group,
+        ];
+
+        if ($group === 'documents') {
+            return $args + [
+                'post_type'                  => 'document',
+                'meta_query'                 => [
+                    [
+                        'key'   => 'document_private',
+                        'value' => '1',
+                    ],
+                ],
+                'orderby'                    => 'title',
+                'order'                      => 'ASC',
+            ];
+        }
+
+        return $args + [
+            'post_type'                    => array_keys(AIF_MY_SPACE_SEARCH_CONTENT_TYPES),
+            'aif_my_space_search_page_ids' => aif_my_space_search_page_ids(),
+            'orderby'                      => 'date',
+            'order'                        => 'DESC',
+        ];
+    }
+}
+
+if (!function_exists('aif_my_space_search_where')) {
+    /**
+     * posts_where filter restricting a search group to Mon espace.
+     *
+     * - contents: every word of the term in the title, text or excerpt; pages
+     *   of Mon espace only (never the public site), Mon espace news, trainings,
+     *   and the petitions still running (as listed in Mon espace);
+     * - documents: title or Extrait (post_excerpt) containing the term, never
+     *   the text of the file.
+     *
+     * @param WP_Query $query
+     */
+    function aif_my_space_search_where(string $where, object $query): string
+    {
+        global $wpdb;
+
+        $group = $query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR);
+
+        if ($group === 'documents') {
+            $like = '%' . $wpdb->esc_like((string) $query->get('aif_my_space_search_term')) . '%';
+
+            return $where . $wpdb->prepare(
+                " AND ({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
+                $like,
+                $like
+            );
+        }
+
+        if ($group !== 'contents') {
+            return $where;
+        }
+
+        $page_ids = array_filter(array_map('intval', (array) $query->get('aif_my_space_search_page_ids')));
+        $pages    = $page_ids
+            ? "({$wpdb->posts}.post_type = 'page' AND {$wpdb->posts}.ID IN (" . implode(',', $page_ids) . '))'
+            : '0 = 1';
+
+        $petitions = $wpdb->prepare(
+            "({$wpdb->posts}.post_type = 'petition' AND EXISTS (
+                SELECT 1 FROM {$wpdb->postmeta} aif_pm
+                WHERE aif_pm.post_id = {$wpdb->posts}.ID
+                AND aif_pm.meta_key = 'date_de_fin'
+                AND CAST(aif_pm.meta_value AS DATE) >= %s
+            ))",
+            current_time('Y-m-d')
+        );
+
+        $words = [];
+        foreach (aif_my_space_search_words((string) $query->get('aif_my_space_search_term')) as $word) {
+            $like    = '%' . $wpdb->esc_like($word) . '%';
+            $words[] = $wpdb->prepare(
+                "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
+                $like,
+                $like,
+                $like
+            );
+        }
+        $text = $words ? implode(' AND ', $words) : '0 = 1';
+
+        return $where . " AND ({$text}) AND ({$pages} OR {$wpdb->posts}.post_type IN ('actualities-my-space', 'training') OR {$petitions})";
+    }
+}
+
+if (!function_exists('aif_my_space_search_words')) {
+    /**
+     * Words of a search term, as WordPress splits them: at most 10, quotes removed.
+     *
+     * @return string[]
+     */
+    function aif_my_space_search_words(string $term): array
+    {
+        $words = preg_split('/\s+/u', trim(str_replace('"', ' ', $term))) ?: [];
+
+        return array_slice(array_values(array_unique(array_filter($words, static fn ($word) => $word !== ''))), 0, AIF_MY_SPACE_SEARCH_MAX_WORDS);
+    }
+}
+
+if (!function_exists('aif_my_space_search_orderby')) {
+    /**
+     * posts_orderby filter of the contents group: contents whose title holds
+     * the term first, then the most recent.
+     *
+     * @param WP_Query $query
+     */
+    function aif_my_space_search_orderby(string $orderby, object $query): string
+    {
+        global $wpdb;
+
+        if ($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR) !== 'contents') {
+            return $orderby;
+        }
+
+        $like = '%' . $wpdb->esc_like(trim((string) $query->get('aif_my_space_search_term'))) . '%';
+
+        return $wpdb->prepare("{$wpdb->posts}.post_title LIKE %s DESC, ", $like) . $orderby;
+    }
+}
+
+add_filter('posts_orderby', 'aif_my_space_search_orderby', 10, 2);
+
+add_filter('posts_where', 'aif_my_space_search_where', 10, 2);
+
+/**
+ * Pages giving the location of a training, a petition or an actuality in
+ * Mon espace, under the result's title (same trail as their breadcrumb).
+ */
+const AIF_MY_SPACE_SEARCH_LOCATIONS = [
+    'training'             => ['mon-espace/boite-a-outils', 'mon-espace/boite-a-outils/se-former'],
+    'petition'             => ['mon-espace/agir-et-se-mobiliser', 'mon-espace/agir-et-se-mobiliser/nos-petitions'],
+    'actualities-my-space' => ['mon-espace/actualites'],
+];
+
+if (!function_exists('aif_my_space_search_badges')) {
+    /**
+     * Badges shown above a result's title: its type, or the categories of a
+     * document (none when it has no category, as on the Ressources pages).
+     *
+     * @return list<string>
+     */
+    function aif_my_space_search_badges(object $post): array
+    {
+        if ($post->post_type === 'document') {
+            $badges = [];
+            foreach (AIF_MY_SPACE_SEARCH_DOCUMENT_TAXONOMIES as $taxonomy) {
+                $terms = get_the_terms((int) $post->ID, $taxonomy);
+                foreach (is_array($terms) ? $terms : [] as $term) {
+                    $badges[] = (string) $term->name;
+                }
+            }
+
+            return array_values(array_unique($badges));
+        }
+
+        $label = (string) apply_filters(
+            'amnesty_search_post_type_badge_label',
+            AIF_MY_SPACE_SEARCH_CONTENT_TYPES[$post->post_type] ?? '',
+            $post->post_type
+        );
+
+        return $label === '' ? [] : [$label];
+    }
+}
+
+if (!function_exists('aif_my_space_search_location')) {
+    /**
+     * Where a content sits in Mon espace, below Mon espace itself: the parent
+     * pages of a page, or the list page of a training, a petition or an actuality.
+     *
+     * @return list<string>
+     */
+    function aif_my_space_search_location(object $post): array
+    {
+        if ($post->post_type === 'page') {
+            $root     = get_page_by_path('mon-espace');
+            $root_id  = $root ? (int) $root->ID : 0;
+            $location = [];
+            foreach (array_reverse(get_post_ancestors((int) $post->ID)) as $ancestor_id) {
+                if ((int) $ancestor_id !== $root_id) {
+                    $location[] = html_entity_decode(wp_strip_all_tags(get_the_title((int) $ancestor_id)), ENT_QUOTES, 'UTF-8');
+                }
+            }
+
+            return $location;
+        }
+
+        $location = [];
+        foreach (AIF_MY_SPACE_SEARCH_LOCATIONS[$post->post_type] ?? [] as $path) {
+            $page = get_page_by_path($path);
+            if ($page) {
+                $location[] = html_entity_decode(wp_strip_all_tags(get_the_title((int) $page->ID)), ENT_QUOTES, 'UTF-8');
+            }
+        }
+
+        return $location;
+    }
+}
+
+if (!function_exists('aif_my_space_search_file')) {
+    /**
+     * Type and size of a document's file, as the Ressources pages show them.
+     *
+     * @return array{type:string,size:string}|null
+     */
+    function aif_my_space_search_file(object $post): ?array
+    {
+        if ($post->post_type !== 'document' || !function_exists('get_field')) {
+            return null;
+        }
+
+        $file = get_field('upload_du_document', (int) $post->ID);
+        if (!is_array($file) || empty($file['filesize'])) {
+            return null;
+        }
+
+        return [
+            'type' => strtoupper((string) ($file['subtype'] ?? '')),
+            'size' => (string) size_format((int) $file['filesize'], 1),
+        ];
+    }
+}
+
+if (!function_exists('aif_my_space_search_url')) {
+    /**
+     * URL of a result. Trainings and petitions open in Mon espace, not on the public site.
+     */
+    function aif_my_space_search_url(object $post): string
+    {
+        if ($post->post_type === 'training') {
+            return home_url('/mon-espace/boite-a-outils/militants-se-former/' . $post->post_name . '/');
+        }
+
+        if ($post->post_type === 'petition') {
+            return home_url('/mon-espace/agir-et-se-mobiliser/nos-petitions/' . $post->post_name . '/');
+        }
+
+        return (string) get_permalink((int) $post->ID);
+    }
+}
+
+if (!function_exists('aif_my_space_search_result')) {
+    /**
+     * A result as the results page displays it.
+     *
+     * The access level is "member" for every content while Mon espace is
+     * reserved to members. It lets the opening of Mon espace show a padlock on
+     * reserved contents without rebuilding the search.
+     *
+     * @return array{
+     *     id:int, title:string, url:string, badges:list<string>, location:list<string>,
+     *     excerpt:string, file:array{type:string,size:string}|null, access_level:string
+     * }
+     */
+    function aif_my_space_search_result(object $post): array
+    {
+        return [
+            'id'           => (int) $post->ID,
+            'title'        => html_entity_decode(wp_strip_all_tags(get_the_title((int) $post->ID)), ENT_QUOTES, 'UTF-8'),
+            'url'          => aif_my_space_search_url($post),
+            'badges'       => aif_my_space_search_badges($post),
+            'location'     => aif_my_space_search_location($post),
+            'excerpt'      => $post->post_type === 'document' ? trim(wp_strip_all_tags((string) $post->post_excerpt)) : '',
+            'file'         => aif_my_space_search_file($post),
+            'access_level' => AIF_MY_SPACE_SEARCH_ACCESS_MEMBER,
+        ];
+    }
+}
+
+if (!function_exists('aif_my_space_search')) {
+    /**
+     * Search Mon espace.
+     *
+     * @return array{
+     *     pages: array{items: array<int,array<string,mixed>>, total: int},
+     *     documents: array{items: array<int,array<string,mixed>>, total: int}
+     * }
+     */
+    function aif_my_space_search(string $term, int $pages_limit, int $documents_limit): array
+    {
+        $results = [
+            'pages'     => ['items' => [], 'total' => 0],
+            'documents' => ['items' => [], 'total' => 0],
+        ];
+
+        $term = trim($term);
+        if ($term === '') {
+            return $results;
+        }
+
+        foreach (['pages' => ['contents', $pages_limit], 'documents' => ['documents', $documents_limit]] as $key => [$group, $limit]) {
+            $query = new WP_Query(aif_my_space_search_query_args($term, $group, $limit));
+
+            $results[$key] = [
+                'items' => array_map('aif_my_space_search_result', $query->posts),
+                'total' => (int) $query->found_posts,
+            ];
+        }
+
+        return $results;
+    }
+}
+
+/*
+ * Results page: /mon-espace/recherche/?q=<term>[&pages=20][&documents=20]
+ *
+ * Routed to the "mon-espace" page with a flag, so that auth_my_space() keeps
+ * guarding it like the rest of Mon espace (a donor is redirected), without a
+ * page to create in the back office.
+ */
+
+const AIF_MY_SPACE_SEARCH_PATH = 'mon-espace/recherche';
+const AIF_MY_SPACE_SEARCH_REGEX = '^mon-espace/recherche/?$';
+const AIF_MY_SPACE_SEARCH_PAGE_VAR = 'aif_my_space_search_page';
+const AIF_MY_SPACE_SEARCH_TERM_MAX_LENGTH = 200;
+
+add_action(
+    'init',
+    static function (): void {
+        add_rewrite_rule(AIF_MY_SPACE_SEARCH_REGEX, 'index.php?pagename=mon-espace&' . AIF_MY_SPACE_SEARCH_PAGE_VAR . '=1', 'top');
+    }
+);
+
+add_filter(
+    'query_vars',
+    static function (array $vars): array {
+        $vars[] = AIF_MY_SPACE_SEARCH_PAGE_VAR;
+
+        return $vars;
+    }
+);
+
+add_action(
+    'wp_loaded',
+    static function (): void {
+        $rules = get_option('rewrite_rules');
+        if (is_array($rules) && !isset($rules[AIF_MY_SPACE_SEARCH_REGEX])) {
+            flush_rewrite_rules(false);
+        }
+    }
+);
+
+if (!function_exists('aif_is_my_space_search_page')) {
+    /**
+     * Whether the current request is the results page.
+     */
+    function aif_is_my_space_search_page(): bool
+    {
+        return (bool) get_query_var(AIF_MY_SPACE_SEARCH_PAGE_VAR);
+    }
+}
+
+if (!function_exists('aif_my_space_search_url_for')) {
+    /**
+     * URL of the results page.
+     *
+     * @param array<string,int|string> $args
+     */
+    function aif_my_space_search_url_for(array $args = []): string
+    {
+        return add_query_arg(array_map('rawurlencode', array_map('strval', $args)), home_url('/' . AIF_MY_SPACE_SEARCH_PATH . '/'));
+    }
+}
+
+if (!function_exists('aif_my_space_search_current_term')) {
+    /**
+     * Term searched on the results page, from the "q" URL parameter.
+     */
+    function aif_my_space_search_current_term(): string
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search form (GET).
+        $term = isset($_GET['q']) && is_string($_GET['q']) ? sanitize_text_field(wp_unslash($_GET['q'])) : '';
+
+        return mb_substr(trim($term), 0, AIF_MY_SPACE_SEARCH_TERM_MAX_LENGTH);
+    }
+}
+
+if (!function_exists('aif_my_space_search_current_limit')) {
+    /**
+     * Number of results asked for a group ("pages" or "documents" URL parameter).
+     */
+    function aif_my_space_search_current_limit(string $param): int
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search form (GET).
+        return aif_my_space_search_limit(isset($_GET[$param]) && is_string($_GET[$param]) ? sanitize_text_field(wp_unslash($_GET[$param])) : null);
+    }
+}
+
+if (!function_exists('aif_my_space_search_is_available')) {
+    /**
+     * Whether the header shows the search: members only, as long as Mon espace
+     * is reserved to them. A non-member donor does not see it (CA-440-07).
+     */
+    function aif_my_space_search_is_available(): bool
+    {
+        if (!is_user_logged_in()) {
+            return false;
+        }
+
+        $sf_member = get_query_var('aif_salesforce_member', null);
+
+        return is_object($sf_member) && !empty($sf_member->isMembre);
+    }
+}
+
+add_filter(
+    'template_include',
+    static function (string $template): string {
+        if (!aif_is_my_space_search_page()) {
+            return $template;
+        }
+
+        return locate_template('template-my-space-search.php') ?: $template;
+    },
+    99
+);
+
+add_filter(
+    'wpseo_breadcrumb_links',
+    static function (array $links): array {
+        if (!aif_is_my_space_search_page()) {
+            return $links;
+        }
+
+        $root = get_page_by_path('mon-espace');
+
+        return [
+            [
+                'text' => $root ? get_the_title($root) : 'Mon espace',
+                'url'  => home_url('/mon-espace/'),
+            ],
+            [
+                'text' => 'Recherche',
+            ],
+        ];
+    },
+    20
+);
+
+add_filter(
+    'wpseo_title',
+    static function ($title) {
+        if (!aif_is_my_space_search_page()) {
+            return $title;
+        }
+
+        $term = aif_my_space_search_current_term();
+
+        return ($term !== '' ? sprintf('Recherche « %s »', $term) : 'Recherche') . ' - ' . get_bloginfo('name');
+    },
+    20
+);
+
+add_filter(
+    'wpseo_robots',
+    static function ($robots) {
+        return aif_is_my_space_search_page() ? 'noindex, nofollow' : $robots;
+    },
+    20
+);
+
+add_filter(
+    'wpseo_canonical',
+    static function ($canonical) {
+        return aif_is_my_space_search_page() ? false : $canonical;
+    },
+    20
+);

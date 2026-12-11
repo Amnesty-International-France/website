@@ -1,0 +1,328 @@
+<?php
+
+declare(strict_types=1);
+
+use PHPUnit\Framework\TestCase;
+
+/**
+ * AIF-440: full-text search of Mon espace.
+ */
+final class MySpaceSearchTest extends TestCase
+{
+    private const DOCUMENT_ID = 4401;
+
+    private mixed $previous_wpdb;
+
+    public static function setUpBeforeClass(): void
+    {
+        if (!function_exists('current_time')) {
+            function current_time(string $type): string
+            {
+                return date($type);
+            }
+        }
+
+        if (!function_exists('apply_filters')) {
+            function apply_filters(string $hook, mixed $value, mixed ...$args): mixed
+            {
+                return $value;
+            }
+        }
+
+        if (!function_exists('home_url')) {
+            function home_url(string $path = ''): string
+            {
+                return 'https://wordpress.example.test' . ($path !== '' ? '/' . ltrim($path, '/') : '');
+            }
+        }
+
+        if (!function_exists('get_pages')) {
+            function get_pages(array $args = []): array
+            {
+                return [];
+            }
+        }
+
+        if (!function_exists('get_page_by_path')) {
+            function get_page_by_path(string $path): ?object
+            {
+                return null;
+            }
+        }
+
+        if (!function_exists('get_the_title')) {
+            function get_the_title(int $post_id = 0): string
+            {
+                return 'Titre ' . $post_id;
+            }
+        }
+
+        if (!function_exists('get_post_ancestors')) {
+            function get_post_ancestors(int|object $post): array
+            {
+                return $GLOBALS['__phpunit_post_ancestors'][is_object($post) ? $post->ID : $post] ?? [];
+            }
+        }
+
+        if (!function_exists('size_format')) {
+            function size_format(int|string $bytes, int $decimals = 0): string
+            {
+                return number_format((int) $bytes / 1000000, $decimals, ',', '') . ' Mo';
+            }
+        }
+
+        if (!function_exists('wp_strip_all_tags')) {
+            function wp_strip_all_tags(string $text): string
+            {
+                return strip_tags($text);
+            }
+        }
+
+        require_once dirname(__DIR__, 2) . '/wp-content/themes/humanity-theme/includes/my-space/search.php';
+    }
+
+    protected function setUp(): void
+    {
+        $this->previous_wpdb = $GLOBALS['wpdb'] ?? null;
+        $GLOBALS['wpdb'] = new class () extends wpdb {
+            public function esc_like(string $text): string
+            {
+                return addcslashes($text, '_%\\');
+            }
+        };
+    }
+
+    protected function tearDown(): void
+    {
+        $GLOBALS['wpdb'] = $this->previous_wpdb;
+        unset(
+            $GLOBALS['__phpunit_post_terms'][self::DOCUMENT_ID],
+            $GLOBALS['__phpunit_post_ancestors'][self::DOCUMENT_ID],
+            $GLOBALS['__phpunit_acf_field_values'][self::DOCUMENT_ID]
+        );
+    }
+
+    /**
+     * @param array<string,mixed> $vars
+     */
+    private function query(array $vars): object
+    {
+        return new class ($vars) {
+            /** @param array<string,mixed> $vars */
+            public function __construct(private array $vars)
+            {
+            }
+
+            public function get(string $key): mixed
+            {
+                return $this->vars[$key] ?? '';
+            }
+        };
+    }
+
+    private function post(string $post_type, array $props = []): object
+    {
+        return (object) ($props + [
+            'ID'           => self::DOCUMENT_ID,
+            'post_type'    => $post_type,
+            'post_name'    => 'mon-contenu',
+            'post_excerpt' => '',
+        ]);
+    }
+
+    public function testLimitIsAMultipleOfTenBetweenTenAndTwoHundred(): void
+    {
+        self::assertSame(10, aif_my_space_search_limit(null));
+        self::assertSame(10, aif_my_space_search_limit('abc'));
+        self::assertSame(10, aif_my_space_search_limit('-30'));
+        self::assertSame(20, aif_my_space_search_limit('20'));
+        self::assertSame(20, aif_my_space_search_limit('15'));
+        self::assertSame(200, aif_my_space_search_limit('100000'));
+    }
+
+    public function testDocumentsAreSearchedWithoutTheSharedTitleOnlySearch(): void
+    {
+        $args = aif_my_space_search_query_args('rapport', 'documents', 10);
+
+        self::assertSame('document', $args['post_type']);
+        self::assertArrayNotHasKey('s', $args, 'The "s" search would go through the title-only posts_search filter of document.php.');
+        self::assertSame('rapport', $args['aif_my_space_search_term']);
+        self::assertSame([['key' => 'document_private', 'value' => '1']], $args['meta_query']);
+        self::assertSame(10, $args['posts_per_page']);
+    }
+
+    public function testContentsAreSearchedWithoutTheThemeTitleOnlySearch(): void
+    {
+        $args = aif_my_space_search_query_args('climat', 'contents', 20);
+
+        self::assertSame(['page', 'actualities-my-space', 'training', 'petition'], $args['post_type']);
+        self::assertArrayNotHasKey('s', $args, 'The "s" search would go through the theme\'s search_by_title_only filter.');
+        self::assertSame('climat', $args['aif_my_space_search_term']);
+        self::assertSame('contents', $args['aif_my_space_search']);
+        self::assertSame(20, $args['posts_per_page']);
+    }
+
+    public function testContentsMatchEveryWordInTitleTextOrExcerpt(): void
+    {
+        $where = aif_my_space_search_where('', $this->query([
+            'aif_my_space_search'          => 'contents',
+            'aif_my_space_search_term'     => 'banquise  fond',
+            'aif_my_space_search_page_ids' => [12],
+        ]));
+
+        self::assertStringContainsString(
+            " AND ((wp_posts.post_title LIKE '%banquise%' OR wp_posts.post_content LIKE '%banquise%' OR wp_posts.post_excerpt LIKE '%banquise%')"
+            . " AND (wp_posts.post_title LIKE '%fond%' OR wp_posts.post_content LIKE '%fond%' OR wp_posts.post_excerpt LIKE '%fond%')) AND (",
+            $where
+        );
+    }
+
+    public function testSearchWordsAreSplitLikeWordPress(): void
+    {
+        self::assertSame(['vie', 'militante'], aif_my_space_search_words('  "vie   militante" vie '));
+        self::assertSame([], aif_my_space_search_words('   '));
+        self::assertCount(10, aif_my_space_search_words(implode(' ', range(1, 15))));
+    }
+
+    public function testContentsWithTheTermInTheirTitleComeFirst(): void
+    {
+        $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+            'aif_my_space_search'      => 'contents',
+            'aif_my_space_search_term' => ' climat ',
+        ]));
+
+        self::assertSame("wp_posts.post_title LIKE '%climat%' DESC, wp_posts.post_date DESC", $orderby);
+        self::assertSame('wp_posts.post_date DESC', aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([])));
+    }
+
+    public function testDocumentsMatchTheirTitleOrTheirExtrait(): void
+    {
+        $where = aif_my_space_search_where('', $this->query([
+            'aif_my_space_search'      => 'documents',
+            'aif_my_space_search_term' => '50%_off',
+        ]));
+
+        self::assertSame(
+            " AND (wp_posts.post_title LIKE '%50\\\\%\\\\_off%' OR wp_posts.post_excerpt LIKE '%50\\\\%\\\\_off%')",
+            $where
+        );
+    }
+
+    public function testContentsAreRestrictedToMonEspace(): void
+    {
+        $where = aif_my_space_search_where(' AND 1 = 1', $this->query([
+            'aif_my_space_search'          => 'contents',
+            'aif_my_space_search_term'     => 'climat',
+            'aif_my_space_search_page_ids' => [12, '34', 0],
+        ]));
+
+        self::assertStringStartsWith(' AND 1 = 1 AND (', $where);
+        self::assertStringContainsString("(wp_posts.post_type = 'page' AND wp_posts.ID IN (12,34))", $where);
+        self::assertStringContainsString("wp_posts.post_type IN ('actualities-my-space', 'training')", $where);
+        self::assertStringContainsString("aif_pm.meta_key = 'date_de_fin'", $where);
+        self::assertStringContainsString("CAST(aif_pm.meta_value AS DATE) >= '" . date('Y-m-d') . "'", $where);
+    }
+
+    public function testNoPageMatchesWithoutMonEspace(): void
+    {
+        $where = aif_my_space_search_where('', $this->query([
+            'aif_my_space_search'          => 'contents',
+            'aif_my_space_search_term'     => 'climat',
+            'aif_my_space_search_page_ids' => [],
+        ]));
+
+        self::assertStringContainsString('(0 = 1 OR ', $where);
+    }
+
+    public function testOtherQueriesAreLeftAlone(): void
+    {
+        self::assertSame(' AND 1 = 1', aif_my_space_search_where(' AND 1 = 1', $this->query([])));
+    }
+
+    public function testContentTypesHaveTheirBadge(): void
+    {
+        self::assertSame(['Page'], aif_my_space_search_badges($this->post('page')));
+        self::assertSame(['Actualité'], aif_my_space_search_badges($this->post('actualities-my-space')));
+        self::assertSame(['Formation'], aif_my_space_search_badges($this->post('training')));
+        self::assertSame(['Pétition'], aif_my_space_search_badges($this->post('petition')));
+    }
+
+    public function testDocumentBadgesAreItsCategories(): void
+    {
+        $GLOBALS['__phpunit_post_terms'][self::DOCUMENT_ID]['document_democratic_type'] = [(object) ['name' => 'Assemblée générale']];
+        $GLOBALS['__phpunit_post_terms'][self::DOCUMENT_ID]['document_militant_type'] = [(object) ['name' => 'Guide militant']];
+
+        self::assertSame(['Guide militant', 'Assemblée générale'], aif_my_space_search_badges($this->post('document')));
+    }
+
+    public function testDocumentWithoutCategoryHasNoBadge(): void
+    {
+        self::assertSame([], aif_my_space_search_badges($this->post('document')));
+    }
+
+    public function testPageLocationIsItsParentsBelowMonEspace(): void
+    {
+        $GLOBALS['__phpunit_post_ancestors'][self::DOCUMENT_ID] = [12, 11];
+
+        self::assertSame(['Titre 11', 'Titre 12'], aif_my_space_search_location($this->post('page')));
+    }
+
+    public function testDocumentHasNoLocation(): void
+    {
+        self::assertSame([], aif_my_space_search_location($this->post('document')));
+    }
+
+    public function testDocumentFileShowsItsTypeAndSize(): void
+    {
+        $GLOBALS['__phpunit_acf_field_values'][self::DOCUMENT_ID]['upload_du_document'] = ['subtype' => 'pdf', 'filesize' => 1600000];
+
+        self::assertSame(['type' => 'PDF', 'size' => '1,6 Mo'], aif_my_space_search_file($this->post('document')));
+    }
+
+    public function testDocumentWithoutFileShowsNoFile(): void
+    {
+        self::assertNull(aif_my_space_search_file($this->post('document')));
+        self::assertNull(aif_my_space_search_file($this->post('page')));
+    }
+
+    public function testTrainingsAndPetitionsOpenInMonEspace(): void
+    {
+        self::assertStringEndsWith(
+            '/mon-espace/boite-a-outils/militants-se-former/mon-contenu/',
+            aif_my_space_search_url($this->post('training'))
+        );
+        self::assertStringEndsWith(
+            '/mon-espace/agir-et-se-mobiliser/nos-petitions/mon-contenu/',
+            aif_my_space_search_url($this->post('petition'))
+        );
+    }
+
+    public function testDocumentResultCarriesItsExtraitAndAccessLevel(): void
+    {
+        $result = aif_my_space_search_result($this->post('document', ['post_excerpt' => ' <p>Bilan annuel</p> ']));
+
+        self::assertSame(self::DOCUMENT_ID, $result['id']);
+        self::assertSame('Bilan annuel', $result['excerpt']);
+        self::assertSame('member', $result['access_level']);
+    }
+
+    public function testPageResultHasNoExtrait(): void
+    {
+        $result = aif_my_space_search_result($this->post('page', ['post_excerpt' => 'Résumé']));
+
+        self::assertSame('', $result['excerpt']);
+        self::assertSame(['Page'], $result['badges']);
+        self::assertNull($result['file']);
+    }
+
+    public function testEmptyTermSearchesNothing(): void
+    {
+        self::assertSame(
+            [
+                'pages'     => ['items' => [], 'total' => 0],
+                'documents' => ['items' => [], 'total' => 0],
+            ],
+            aif_my_space_search('   ', 10, 10)
+        );
+    }
+}
