@@ -21,7 +21,7 @@ const cookieBanner = () => {
     }
 
     if (!isReady()) {
-      wreturn;
+      return;
     }
 
     stuckChecks += 1;
