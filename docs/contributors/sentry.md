@@ -85,6 +85,13 @@ parce que le plugin initialise son client avant le chargement du thème.
 | `production` | ✅ 100 % | 10 % |
 | tout autre (`preprod`, `staging`, `development`…) | ❌ aucune (DSN vidé) | ❌ aucune |
 
+Les dépréciations PHP (`E_DEPRECATED`, `E_USER_DEPRECATED`) ne sont jamais envoyées : levées
+par les extensions tierces sous PHP 8.5, elles épuisaient le quota sans rien casser. Le
+mu-plugin `wp-content/mu-plugins/aif-sentry-ignore-deprecations.php` les retire des types
+d'erreur du client (filtre `wp_sentry_options`, quel que soit `WP_SENTRY_ERROR_TYPES` dans le
+`wp-config.php` du serveur) et écarte celles levées avant `after_setup_theme` (filtre
+`wp_sentry_before_send`).
+
 ## RGPD
 
 Deux niveaux de protection :
@@ -108,6 +115,7 @@ Pour les valeurs de variables qui pourraient apparaître dans les stack traces (
 ```
 wp-config.php                                  ← constantes de configuration
 wp-content/mu-plugins/aif-sentry-production-only.php ← coupe Sentry hors production
+wp-content/mu-plugins/aif-sentry-ignore-deprecations.php ← n'envoie pas les dépréciations PHP
 wp-content/plugins/wp-sentry-integration/      ← plugin (géré via back-office WP)
 .env.example                                   ← variables à renseigner par environnement
 docs/contributors/sentry.md                                 ← ce fichier
