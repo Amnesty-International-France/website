@@ -81,7 +81,7 @@ get_header();
                                     <?php $aif_locked = $aif_item['access_level'] !== 'public' && !is_user_logged_in(); ?>
                                     <li class="aif-my-space-search-result<?php echo $aif_locked ? ' is-locked' : ''; ?>">
                                         <div class="aif-my-space-search-result__body">
-                                            <?php if ($aif_item['badges']) : ?>
+                                            <?php if ($aif_item['badges'] && !$aif_locked) : ?>
                                                 <div class="aif-my-space-search-result__badges">
                                                     <?php foreach ($aif_item['badges'] as $aif_badge) : ?>
                                                         <span class="aif-my-space-search-result__badge"><?php echo esc_html($aif_badge); ?></span>
