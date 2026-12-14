@@ -39,6 +39,14 @@ const AIF_MY_SPACE_SEARCH_DOCUMENT_TAXONOMIES = [
     'document_type',
 ];
 
+/**
+ * Pages of Mon espace left out of the search: opening "se-deconnecter" logs
+ * the member out (page-se-deconnecter.php), a search result must not.
+ */
+const AIF_MY_SPACE_SEARCH_EXCLUDED_PAGES = [
+    'se-deconnecter',
+];
+
 /** Access level carried by every result while Mon espace is reserved to members. */
 const AIF_MY_SPACE_SEARCH_ACCESS_MEMBER = 'member';
 
@@ -58,7 +66,8 @@ if (!function_exists('aif_my_space_search_limit')) {
 
 if (!function_exists('aif_my_space_search_page_ids')) {
     /**
-     * IDs of the pages of Mon espace: "mon-espace" and all its descendants.
+     * IDs of the pages of Mon espace: "mon-espace" and all its descendants,
+     * but the excluded ones.
      *
      * @return int[]
      */
@@ -76,7 +85,19 @@ if (!function_exists('aif_my_space_search_page_ids')) {
             ]
         );
 
-        return array_merge([(int) $root->ID], array_map(static fn ($page) => (int) $page->ID, $children ?: []));
+        $children = array_filter($children ?: [], 'aif_my_space_search_is_searchable_page');
+
+        return array_merge([(int) $root->ID], array_map(static fn ($page) => (int) $page->ID, array_values($children)));
+    }
+}
+
+if (!function_exists('aif_my_space_search_is_searchable_page')) {
+    /**
+     * Whether a page of Mon espace may appear in the results.
+     */
+    function aif_my_space_search_is_searchable_page(object $page): bool
+    {
+        return !in_array((string) ($page->post_name ?? ''), AIF_MY_SPACE_SEARCH_EXCLUDED_PAGES, true);
     }
 }
 

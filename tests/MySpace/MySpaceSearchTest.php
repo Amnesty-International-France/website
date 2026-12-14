@@ -234,6 +234,13 @@ final class MySpaceSearchTest extends TestCase
         self::assertStringContainsString('(0 = 1 OR ', $where);
     }
 
+    public function testLogoutPageIsLeftOutOfTheResults(): void
+    {
+        self::assertFalse(aif_my_space_search_is_searchable_page((object) ['ID' => 3418, 'post_name' => 'se-deconnecter']));
+        self::assertTrue(aif_my_space_search_is_searchable_page((object) ['ID' => 3417, 'post_name' => 'mon-compte']));
+        self::assertTrue(aif_my_space_search_is_searchable_page((object) ['ID' => 3412, 'post_name' => 'mes-recus-fiscaux']));
+    }
+
     public function testOtherQueriesAreLeftAlone(): void
     {
         self::assertSame(' AND 1 = 1', aif_my_space_search_where(' AND 1 = 1', $this->query([])));
