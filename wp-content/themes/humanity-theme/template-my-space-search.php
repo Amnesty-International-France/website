@@ -7,6 +7,12 @@
  * reloads the page with 10 more in that section, without JavaScript.
  */
 
+// Safety net: auth_my_space() already keeps non-members out of this page.
+if (!aif_my_space_search_is_available()) {
+    wp_safe_redirect(home_url('/mon-espace/'));
+    exit;
+}
+
 $aif_term    = aif_my_space_search_current_term();
 $aif_limits  = [
     'pages'     => aif_my_space_search_current_limit('pages'),

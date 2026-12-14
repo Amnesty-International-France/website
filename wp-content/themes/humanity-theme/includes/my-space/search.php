@@ -470,10 +470,13 @@ add_action(
 if (!function_exists('aif_is_my_space_search_page')) {
     /**
      * Whether the current request is the results page.
+     *
+     * The flag is a public query var: anyone can add it to any URL. Only the
+     * "mon-espace" page, which auth_my_space() guards, makes it the results page.
      */
     function aif_is_my_space_search_page(): bool
     {
-        return (bool) get_query_var(AIF_MY_SPACE_SEARCH_PAGE_VAR);
+        return (bool) get_query_var(AIF_MY_SPACE_SEARCH_PAGE_VAR) && is_page('mon-espace');
     }
 }
 
