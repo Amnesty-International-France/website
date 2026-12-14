@@ -150,8 +150,8 @@ if (!function_exists('aif_my_space_search_where')) {
      * - contents: every word of the term in the title, text or excerpt; pages
      *   of Mon espace only (never the public site), Mon espace news, trainings,
      *   and the petitions still running (as listed in Mon espace);
-     * - documents: title or Extrait (post_excerpt) containing the term, never
-     *   the text of the file.
+     * - documents: every word of the term in the title or Extrait
+     *   (post_excerpt), never the text of the file.
      *
      * @param WP_Query $query
      */
@@ -162,13 +162,17 @@ if (!function_exists('aif_my_space_search_where')) {
         $group = $query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR);
 
         if ($group === 'documents') {
-            $like = '%' . $wpdb->esc_like((string) $query->get('aif_my_space_search_term')) . '%';
+            $words = [];
+            foreach (aif_my_space_search_words((string) $query->get('aif_my_space_search_term')) as $word) {
+                $like    = '%' . $wpdb->esc_like($word) . '%';
+                $words[] = $wpdb->prepare(
+                    "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
+                    $like,
+                    $like
+                );
+            }
 
-            return $where . $wpdb->prepare(
-                " AND ({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
-                $like,
-                $like
-            );
+            return $where . ' AND (' . ($words ? implode(' AND ', $words) : '0 = 1') . ')';
         }
 
         if ($group !== 'contents') {
