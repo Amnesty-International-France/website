@@ -10,7 +10,7 @@
 ?>
 
 <div class="aif-donor-space-content-header">
-    <?php if (!is_page('mon-espace') || aif_is_my_space_search_page()) :?>
+    <?php if (!is_page('mon-espace') || (function_exists('aif_is_my_space_search_page') && aif_is_my_space_search_page())) :?>
         <div class="yoast-breadcrumb-wrapper">
             <?php
             if (function_exists('yoast_breadcrumb')) {

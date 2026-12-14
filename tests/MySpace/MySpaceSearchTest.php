@@ -203,9 +203,21 @@ final class MySpaceSearchTest extends TestCase
         ]));
 
         self::assertSame(
-            " AND (wp_posts.post_title LIKE '%50\\\\%\\\\_off%' OR wp_posts.post_excerpt LIKE '%50\\\\%\\\\_off%')",
+            " AND ((wp_posts.post_title LIKE '%50\\\\%\\\\_off%' OR wp_posts.post_excerpt LIKE '%50\\\\%\\\\_off%'))",
             $where
         );
+    }
+
+    public function testDocumentsMatchEveryWordInTitleOrExtrait(): void
+    {
+        $where = aif_my_space_search_where('', $this->query([
+            'aif_my_space_search'      => 'documents',
+            'aif_my_space_search_term' => 'rapport groupes',
+        ]));
+
+        self::assertStringContainsString("wp_posts.post_title LIKE '%rapport%'", $where);
+        self::assertStringContainsString(") AND (wp_posts.post_title LIKE '%groupes%'", $where);
+        self::assertStringNotContainsString('rapport groupes', $where);
     }
 
     public function testContentsAreRestrictedToMonEspace(): void

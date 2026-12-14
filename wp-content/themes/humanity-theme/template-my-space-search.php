@@ -14,11 +14,13 @@ $aif_limits  = [
 ];
 $aif_results = aif_my_space_search($aif_term, $aif_limits['pages'], $aif_limits['documents']);
 $aif_total   = $aif_results['pages']['total'] + $aif_results['documents']['total'];
-$aif_count   = sprintf(
+// French: singular for 0 and 1 ("0 page"), unlike the English rule of _n().
+$aif_count_of = static fn (int $count, string $one, string $many): string => sprintf('%d %s', $count, $count > 1 ? $many : $one);
+$aif_count    = sprintf(
     '%s : %s et %s',
-    sprintf(_n('%d résultat', '%d résultats', $aif_total, 'amnesty'), $aif_total),
-    sprintf(_n('%d page', '%d pages', $aif_results['pages']['total'], 'amnesty'), $aif_results['pages']['total']),
-    sprintf(_n('%d document', '%d documents', $aif_results['documents']['total'], 'amnesty'), $aif_results['documents']['total'])
+    $aif_count_of($aif_total, 'résultat', 'résultats'),
+    $aif_count_of($aif_results['pages']['total'], 'page', 'pages'),
+    $aif_count_of($aif_results['documents']['total'], 'document', 'documents')
 );
 
 $aif_sections = [
@@ -87,7 +89,7 @@ get_header();
                                                 </div>
                                             <?php endif; ?>
                                             <h3 class="aif-my-space-search-result__title">
-                                                <a href="<?php echo esc_url($aif_item['url']); ?>"><?php echo esc_html($aif_item['title']); ?></a>
+                                                <a href="<?php echo esc_url($aif_item['url']); ?>"<?php echo $aif_key === 'documents' ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html($aif_item['title']); ?></a>
                                             </h3>
                                             <?php if ($aif_item['location']) : ?>
                                                 <p class="aif-my-space-search-result__location">
