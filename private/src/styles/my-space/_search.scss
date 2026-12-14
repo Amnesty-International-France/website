@@ -202,6 +202,11 @@
       text-decoration: none;
       background-color: transparent;
     }
+
+    &:focus-visible {
+      outline: 2px solid var(--wp--preset--color--black);
+      outline-offset: 2px;
+    }
   }
 }
 
@@ -250,9 +255,14 @@
       text-decoration: underline;
       text-underline-offset: 3px;
 
-      &:hover,
-      &:focus-visible {
+      &:hover {
         text-decoration: none;
+        background-color: transparent;
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--wp--preset--color--black);
+        outline-offset: 2px;
         background-color: transparent;
       }
     }
