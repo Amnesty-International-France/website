@@ -89,7 +89,7 @@ get_header();
                                                 </div>
                                             <?php endif; ?>
                                             <h3 class="aif-my-space-search-result__title">
-                                                <a href="<?php echo esc_url($aif_item['url']); ?>"<?php echo $aif_key === 'documents' ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html($aif_item['title']); ?></a>
+                                                <a href="<?php echo esc_url($aif_item['url']); ?>"<?php echo $aif_key === 'documents' ? ' target="_blank" rel="noopener"' : ''; ?>><?php echo esc_html($aif_item['title']); ?><?php if ($aif_key === 'documents') : ?><span class="screen-reader-text"> (nouvel onglet)</span><?php endif; ?></a>
                                             </h3>
                                             <?php if ($aif_item['location']) : ?>
                                                 <p class="aif-my-space-search-result__location">
