@@ -2,10 +2,9 @@ import { expect, test } from './support/fixtures';
 import { mockSuccessfulTurnstile, setServerSideTurnstileResult } from './support/turnstile';
 
 // AIF-440: search of Mon espace. Contents seeded by support/seed-wordpress.php
-// ("zorglub", "quetzalzorg", "fichezorg"); the member lookup of the seeded donor
+// ("zorglub", "quetzalzorg", "fichezorg"); the member lookup of the donors
 // is faked by aif-e2e-support.php.
 const LOGIN_FORM = '.login-form form.aif-form-container';
-const DONOR = { email: 'e2e-verified-donor@example.test', password: 'E2e-Verified-1!' };
 
 // gotoWithoutCookieOverlay hides the cookie banner on one page only: these
 // tests go through several pages (login, Mon espace, results), hide it on all.
@@ -19,13 +18,22 @@ const hideCookieOverlay = (page) =>
     });
   });
 
+// One verified donor per project: desktop and mobile run in parallel and must
+// not share a session. Any e2e-…@example.test address is a member, unless the
+// X-AIF-E2E-APEX-RESULT header says otherwise (aif-e2e-support.php).
 const login = async (page, goto) => {
   await hideCookieOverlay(page);
+  const response = await page.request.post('/wp-json/aif-e2e/v1/verified-donor', {
+    data: { suffix: `search-${test.info().project.name}` },
+  });
+  expect(response.ok()).toBe(true);
+  const donor = await response.json();
+
   await mockSuccessfulTurnstile(page, { token: 'mock-my-space-search-login' });
   await goto('/connectez-vous/');
   await setServerSideTurnstileResult(page, LOGIN_FORM, { success: true });
-  await page.locator(`${LOGIN_FORM} #email`).fill(DONOR.email);
-  await page.locator(`${LOGIN_FORM} #password`).fill(DONOR.password);
+  await page.locator(`${LOGIN_FORM} #email`).fill(donor.email);
+  await page.locator(`${LOGIN_FORM} #password`).fill(donor.password);
   await page.locator(`${LOGIN_FORM} button[type="submit"]`).click();
 };
 
@@ -178,5 +186,35 @@ test.describe('Mon espace search (AIF-440)', () => {
 
     await page.goto('/mon-espace/recherche/?q=zorglub');
     await expect(page).toHaveURL(/\/mon-espace\/mes-dons\/$/);
+  });
+  // The results flag is a public query var: it must not show results outside
+  // the page auth_my_space() guards.
+  test('the results flag shows nothing on another URL to a visitor who is not logged in', async ({
+    page,
+  }) => {
+    await hideCookieOverlay(page);
+    await page.goto('/?aif_my_space_search_page=1&q=zorglub');
+
+    await expect(page.getByRole('heading', { name: /Résultats pour/ })).toHaveCount(0);
+    await expect(page.getByText('Procès-verbal zorglub (e2e recherche)')).toHaveCount(0);
+  });
+
+  test('the results flag shows nothing to a donor who is not a member', async ({
+    page,
+    context,
+    gotoWithoutCookieOverlay,
+    salesforceTestId,
+  }) => {
+    await context.setExtraHTTPHeaders({
+      'X-AIF-E2E-Test-Id': salesforceTestId,
+      'X-AIF-E2E-APEX-RESULT': 'non-member',
+    });
+    await login(page, gotoWithoutCookieOverlay);
+    await expect(page).toHaveURL(/\/mon-espace\/mes-dons\/$/);
+
+    await page.goto('/mon-espace/mes-dons/?aif_my_space_search_page=1&q=zorglub');
+
+    await expect(page.getByRole('heading', { name: /Résultats pour/ })).toHaveCount(0);
+    await expect(page.getByText('Procès-verbal zorglub (e2e recherche)')).toHaveCount(0);
   });
 });
