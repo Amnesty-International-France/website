@@ -238,6 +238,73 @@ if ($donor_space_page && !get_page_by_path('mon-espace/e2e-contact-twice')) {
     ]);
 }
 
+// Mon espace search (AIF-440, my-space-search.spec.mjs). Every searched word
+// is a made-up one ("zorglub", "quetzalzorg", "fichezorg") so that no other
+// seeded content matches it.
+if ($donor_space_page && !get_page_by_path('mon-espace/e2e-recherche-page')) {
+    aif_e2e_insert_post([
+        'post_title' => 'Page éditoriale (e2e recherche)',
+        'post_name' => 'e2e-recherche-page',
+        'post_parent' => $donor_space_page->ID,
+        'post_content' => '<!-- wp:paragraph --><p>La tournée zorglub des groupes locaux.</p><!-- /wp:paragraph -->',
+        'guid' => home_url('/mon-espace/e2e-recherche-page/'),
+    ]);
+
+    aif_e2e_insert_post([
+        'post_title' => 'Actualité zorglub (e2e recherche)',
+        'post_name' => 'e2e-recherche-actualite',
+        'post_type' => 'actualities-my-space',
+        'guid' => home_url('/?post_type=actualities-my-space&p=e2e-recherche-actualite'),
+    ]);
+
+    $aif_e2e_petition = aif_e2e_insert_post([
+        'post_title' => 'Pétition zorglub en cours (e2e recherche)',
+        'post_name' => 'e2e-recherche-petition',
+        'post_type' => 'petition',
+        'guid' => home_url('/?post_type=petition&p=e2e-recherche-petition'),
+    ]);
+    update_post_meta($aif_e2e_petition, 'date_de_fin', gmdate('Y-m-d', strtotime('+1 year')));
+
+    $aif_e2e_ended_petition = aif_e2e_insert_post([
+        'post_title' => 'Pétition zorglub terminée (e2e recherche)',
+        'post_name' => 'e2e-recherche-petition-terminee',
+        'post_type' => 'petition',
+        'guid' => home_url('/?post_type=petition&p=e2e-recherche-petition-terminee'),
+    ]);
+    update_post_meta($aif_e2e_ended_petition, 'date_de_fin', gmdate('Y-m-d', strtotime('-1 year')));
+
+    // Public content: never in the results.
+    aif_e2e_insert_post([
+        'post_title' => 'Article public zorglub quetzalzorg (e2e recherche)',
+        'post_name' => 'e2e-recherche-article-public',
+        'post_type' => 'post',
+        'post_content' => 'zorglub quetzalzorg',
+        'guid' => home_url('/?p=e2e-recherche-article-public'),
+    ]);
+
+    $aif_e2e_documents = [
+        // Found by its title (CA-440-02) and by its Extrait (CA-440-10).
+        'e2e-recherche-proces-verbal' => ['Procès-verbal zorglub (e2e recherche)', 'Compte rendu de la motion quetzalzorg.', true],
+        // A public document is not searched.
+        'e2e-recherche-document-public' => ['Document public zorglub (e2e recherche)', 'quetzalzorg', false],
+    ];
+    // More than 10 private documents for "En afficher plus" (CA-440-12).
+    for ($i = 1; $i <= 12; $i++) {
+        $aif_e2e_documents[sprintf('e2e-recherche-fiche-%02d', $i)] = [sprintf('Fiche fichezorg %02d (e2e recherche)', $i), '', true];
+    }
+
+    foreach ($aif_e2e_documents as $slug => [$title, $excerpt, $private]) {
+        $document_id = aif_e2e_insert_post([
+            'post_title' => $title,
+            'post_name' => $slug,
+            'post_type' => 'document',
+            'post_excerpt' => $excerpt,
+            'guid' => home_url('/?post_type=document&p=' . $slug),
+        ]);
+        update_post_meta($document_id, 'document_private', $private ? '1' : '0');
+    }
+}
+
 $aif_e2e_donors = [
     'e2e-unverified-donor@example.test' => ['password' => 'E2e-Unverified-1!', 'verified' => false],
     'e2e-verified-donor@example.test' => ['password' => 'E2e-Verified-1!', 'verified' => true],
