@@ -4,7 +4,8 @@
  * AIF-440: results page of the Mon espace search (/mon-espace/recherche/).
  *
  * Contents and documents are listed apart, 10 at a time; « En afficher plus »
- * reloads the page with 10 more in that section, without JavaScript.
+ * reloads the page with 10 more in that section, without JavaScript. The
+ * results are ordered by relevance, or by date with the "tri" links.
  */
 
 // Safety net: auth_my_space() already keeps non-members out of this page.
@@ -14,11 +15,18 @@ if (!aif_my_space_search_is_available()) {
 }
 
 $aif_term    = aif_my_space_search_current_term();
+$aif_sort    = aif_my_space_search_current_sort();
 $aif_limits  = [
     'pages'     => aif_my_space_search_current_limit('pages'),
     'documents' => aif_my_space_search_current_limit('documents'),
 ];
-$aif_results = aif_my_space_search($aif_term, $aif_limits['pages'], $aif_limits['documents']);
+$aif_results = aif_my_space_search($aif_term, $aif_limits['pages'], $aif_limits['documents'], $aif_sort);
+// URL parameters of a results page: the default order stays out of the URL.
+$aif_url_args = static fn (string $sort, array $limits = []): array => array_merge(
+    ['q' => $aif_term],
+    $sort !== array_key_first(AIF_MY_SPACE_SEARCH_SORTS) ? ['tri' => $sort] : [],
+    $limits
+);
 $aif_total   = $aif_results['pages']['total'] + $aif_results['documents']['total'];
 // French: singular for 0 and 1 ("0 page"), unlike the English rule of _n().
 $aif_count_of = static fn (int $count, string $one, string $many): string => sprintf('%d %s', $count, $count > 1 ? $many : $one);
@@ -62,7 +70,23 @@ get_header();
             <?php elseif ($aif_total === 0) : ?>
                 <p class="aif-my-space-search-results__message" role="status">Aucun résultat ne correspond à votre recherche.</p>
             <?php else : ?>
-                <p class="aif-my-space-search-results__count" role="status"><?php echo esc_html($aif_count); ?></p>
+                <div class="aif-my-space-search-results__toolbar">
+                    <p class="aif-my-space-search-results__count" role="status"><?php echo esc_html($aif_count); ?></p>
+                    <nav class="aif-my-space-search-results__sort" aria-label="Trier les résultats">
+                        <span class="aif-my-space-search-results__sort-label" aria-hidden="true">Trier par :</span>
+                        <ul class="aif-my-space-search-results__sort-list">
+                            <?php foreach (AIF_MY_SPACE_SEARCH_SORTS as $aif_sort_key => $aif_sort_label) : ?>
+                                <li>
+                                    <a
+                                        class="aif-my-space-search-results__sort-link"
+                                        href="<?php echo esc_url(aif_my_space_search_url_for($aif_url_args($aif_sort_key))); ?>"
+                                        <?php echo $aif_sort_key === $aif_sort ? 'aria-current="true"' : ''; ?>
+                                    ><?php echo esc_html($aif_sort_label); ?></a>
+                                </li>
+                            <?php endforeach; ?>
+                        </ul>
+                    </nav>
+                </div>
 
                 <?php foreach ($aif_sections as $aif_key => $aif_section) : ?>
                     <?php
@@ -108,6 +132,12 @@ get_header();
                                                     <?php endforeach; ?>
                                                 </p>
                                             <?php endif; ?>
+                                            <?php if ($aif_item['date'] && !$aif_locked) : ?>
+                                                <p class="aif-my-space-search-result__date">
+                                                    <span class="screen-reader-text">Publié le</span>
+                                                    <time datetime="<?php echo esc_attr($aif_item['date']['iso']); ?>"><?php echo esc_html($aif_item['date']['label']); ?></time>
+                                                </p>
+                                            <?php endif; ?>
                                             <?php if ($aif_locked) : ?>
                                                 <p class="aif-my-space-search-result__lock">
                                                     <svg aria-hidden="true" focusable="false" width="14" height="14" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
@@ -126,6 +156,11 @@ get_header();
                                                 <?php endif; ?>
                                             <?php endif; ?>
                                         </div>
+                                        <?php if ($aif_item['image_id'] && !$aif_locked) : ?>
+                                            <div class="aif-my-space-search-result__image">
+                                                <?php echo wp_get_attachment_image($aif_item['image_id'], 'medium', false, ['alt' => '', 'loading' => 'lazy']); ?>
+                                            </div>
+                                        <?php endif; ?>
                                         <?php if ($aif_key === 'documents' && !$aif_locked) : ?>
                                             <a class="aif-my-space-search-result__download" href="<?php echo esc_url($aif_item['url']); ?>" target="_blank" rel="noopener" tabindex="-1" aria-hidden="true">
                                                 <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -139,7 +174,7 @@ get_header();
 
                             <?php if ($aif_group['total'] > $aif_shown && $aif_limits[$aif_key] < AIF_MY_SPACE_SEARCH_MAX_RESULTS) : ?>
                                 <?php
-                                $aif_more_args            = array_merge(['q' => $aif_term], $aif_limits);
+                                $aif_more_args            = $aif_url_args($aif_sort, $aif_limits);
                                 $aif_more_args[$aif_key] += AIF_MY_SPACE_SEARCH_PER_PAGE;
                                 ?>
                                 <a

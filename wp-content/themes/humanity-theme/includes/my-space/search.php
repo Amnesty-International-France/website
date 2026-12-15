@@ -47,6 +47,16 @@ const AIF_MY_SPACE_SEARCH_EXCLUDED_PAGES = [
     'se-deconnecter',
 ];
 
+/**
+ * Orders of the results, from the "tri" URL parameter, as the public search
+ * offers them. The first one is the default.
+ */
+const AIF_MY_SPACE_SEARCH_SORTS = [
+    'pertinence' => 'Pertinence',
+    'recent'     => 'Plus récent',
+    'ancien'     => 'Plus ancien',
+];
+
 /** Access level carried by every result while Mon espace is reserved to members. */
 const AIF_MY_SPACE_SEARCH_ACCESS_MEMBER = 'member';
 
@@ -61,6 +71,17 @@ if (!function_exists('aif_my_space_search_limit')) {
         $limit = (int) (ceil($limit / AIF_MY_SPACE_SEARCH_PER_PAGE) * AIF_MY_SPACE_SEARCH_PER_PAGE);
 
         return max(AIF_MY_SPACE_SEARCH_PER_PAGE, min(AIF_MY_SPACE_SEARCH_MAX_RESULTS, $limit));
+    }
+}
+
+if (!function_exists('aif_my_space_search_sort')) {
+    /**
+     * Order of the results, from the "tri" URL parameter: "pertinence" unless
+     * it names another known order.
+     */
+    function aif_my_space_search_sort(mixed $raw): string
+    {
+        return is_string($raw) && isset(AIF_MY_SPACE_SEARCH_SORTS[$raw]) ? $raw : array_key_first(AIF_MY_SPACE_SEARCH_SORTS);
     }
 }
 
@@ -105,19 +126,27 @@ if (!function_exists('aif_my_space_search_query_args')) {
     /**
      * WP_Query arguments of a search group.
      *
+     * Both groups are ordered by date, the most recent first unless the order
+     * is "ancien". With "pertinence", aif_my_space_search_orderby() puts first
+     * the results whose title holds the term.
+     *
      * @param string $group 'contents' or 'documents'
      *
      * @return array<string,mixed>
      */
-    function aif_my_space_search_query_args(string $term, string $group, int $limit): array
+    function aif_my_space_search_query_args(string $term, string $group, int $limit, string $sort = 'pertinence'): array
     {
+        $sort = aif_my_space_search_sort($sort);
         $args = [
             'post_status'                 => 'publish',
             'posts_per_page'              => $limit,
             'ignore_sticky_posts'         => true,
             'no_found_rows'               => false,
             'aif_my_space_search_term'    => $term,
+            'aif_my_space_search_sort'    => $sort,
             AIF_MY_SPACE_SEARCH_QUERY_VAR => $group,
+            'orderby'                     => 'date',
+            'order'                       => $sort === 'ancien' ? 'ASC' : 'DESC',
         ];
 
         if ($group === 'documents') {
@@ -129,16 +158,12 @@ if (!function_exists('aif_my_space_search_query_args')) {
                         'value' => '1',
                     ],
                 ],
-                'orderby'                    => 'title',
-                'order'                      => 'ASC',
             ];
         }
 
         return $args + [
             'post_type'                    => array_keys(AIF_MY_SPACE_SEARCH_CONTENT_TYPES),
             'aif_my_space_search_page_ids' => aif_my_space_search_page_ids(),
-            'orderby'                      => 'date',
-            'order'                        => 'DESC',
         ];
     }
 }
@@ -226,8 +251,9 @@ if (!function_exists('aif_my_space_search_words')) {
 
 if (!function_exists('aif_my_space_search_orderby')) {
     /**
-     * posts_orderby filter of the contents group: contents whose title holds
-     * the term first, then the most recent.
+     * posts_orderby filter of both groups, ordered by relevance: results
+     * whose title holds the term first, then the most recent. The "recent"
+     * and "ancien" orders keep the date order alone.
      *
      * @param WP_Query $query
      */
@@ -235,7 +261,9 @@ if (!function_exists('aif_my_space_search_orderby')) {
     {
         global $wpdb;
 
-        if ($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR) !== 'contents') {
+        if (!in_array($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR), ['contents', 'documents'], true)
+            || aif_my_space_search_sort($query->get('aif_my_space_search_sort')) !== 'pertinence'
+        ) {
             return $orderby;
         }
 
@@ -348,6 +376,39 @@ if (!function_exists('aif_my_space_search_file')) {
     }
 }
 
+if (!function_exists('aif_my_space_search_date')) {
+    /**
+     * Publication date of a result, as the public search shows it. None for a
+     * page: the sections of Mon espace are fixed pages, their date means
+     * nothing to a member.
+     *
+     * @return array{iso:string,label:string}|null
+     */
+    function aif_my_space_search_date(object $post): ?array
+    {
+        $date = (string) ($post->post_date ?? '');
+        if ($post->post_type === 'page' || $date === '' || str_starts_with($date, '0000-00-00')) {
+            return null;
+        }
+
+        return [
+            'iso'   => (string) mysql2date('Y-m-d', $date),
+            'label' => (string) mysql2date('j F Y', $date),
+        ];
+    }
+}
+
+if (!function_exists('aif_my_space_search_image_id')) {
+    /**
+     * Main image of a content, shown on the right of the result. None for a
+     * document, which shows its download icon there.
+     */
+    function aif_my_space_search_image_id(object $post): int
+    {
+        return $post->post_type === 'document' ? 0 : (int) get_post_thumbnail_id((int) $post->ID);
+    }
+}
+
 if (!function_exists('aif_my_space_search_url')) {
     /**
      * URL of a result. Trainings and petitions open in Mon espace, not on the public site.
@@ -376,7 +437,8 @@ if (!function_exists('aif_my_space_search_result')) {
      *
      * @return array{
      *     id:int, title:string, url:string, badges:list<string>, location:list<string>,
-     *     excerpt:string, file:array{type:string,size:string}|null, access_level:string
+     *     excerpt:string, file:array{type:string,size:string}|null,
+     *     date:array{iso:string,label:string}|null, image_id:int, access_level:string
      * }
      */
     function aif_my_space_search_result(object $post): array
@@ -389,6 +451,8 @@ if (!function_exists('aif_my_space_search_result')) {
             'location'     => aif_my_space_search_location($post),
             'excerpt'      => $post->post_type === 'document' ? trim(wp_strip_all_tags((string) $post->post_excerpt)) : '',
             'file'         => aif_my_space_search_file($post),
+            'date'         => aif_my_space_search_date($post),
+            'image_id'     => aif_my_space_search_image_id($post),
             'access_level' => AIF_MY_SPACE_SEARCH_ACCESS_MEMBER,
         ];
     }
@@ -403,7 +467,7 @@ if (!function_exists('aif_my_space_search')) {
      *     documents: array{items: array<int,array<string,mixed>>, total: int}
      * }
      */
-    function aif_my_space_search(string $term, int $pages_limit, int $documents_limit): array
+    function aif_my_space_search(string $term, int $pages_limit, int $documents_limit, string $sort = 'pertinence'): array
     {
         $results = [
             'pages'     => ['items' => [], 'total' => 0],
@@ -416,7 +480,7 @@ if (!function_exists('aif_my_space_search')) {
         }
 
         foreach (['pages' => ['contents', $pages_limit], 'documents' => ['documents', $documents_limit]] as $key => [$group, $limit]) {
-            $query = new WP_Query(aif_my_space_search_query_args($term, $group, $limit));
+            $query = new WP_Query(aif_my_space_search_query_args($term, $group, $limit, $sort));
 
             $results[$key] = [
                 'items' => array_map('aif_my_space_search_result', $query->posts),
@@ -429,7 +493,7 @@ if (!function_exists('aif_my_space_search')) {
 }
 
 /*
- * Results page: /mon-espace/recherche/?q=<term>[&pages=20][&documents=20]
+ * Results page: /mon-espace/recherche/?q=<term>[&tri=recent|ancien][&pages=20][&documents=20]
  *
  * Routed to the "mon-espace" page with a flag, so that auth_my_space() keeps
  * guarding it like the rest of Mon espace (a donor is redirected), without a
@@ -513,6 +577,17 @@ if (!function_exists('aif_my_space_search_current_limit')) {
     {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search form (GET).
         return aif_my_space_search_limit(isset($_GET[$param]) && is_string($_GET[$param]) ? sanitize_text_field(wp_unslash($_GET[$param])) : null);
+    }
+}
+
+if (!function_exists('aif_my_space_search_current_sort')) {
+    /**
+     * Order of the results asked on the results page ("tri" URL parameter).
+     */
+    function aif_my_space_search_current_sort(): string
+    {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- read-only search form (GET).
+        return aif_my_space_search_sort(isset($_GET['tri']) && is_string($_GET['tri']) ? sanitize_key(wp_unslash($_GET['tri'])) : null);
     }
 }
 

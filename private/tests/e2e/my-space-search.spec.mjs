@@ -145,6 +145,35 @@ test.describe('Mon espace search (AIF-440)', () => {
       ).toHaveCount(0);
     });
 
+    test('orders the results by relevance, then by date on « Plus ancien » and « Plus récent »', async ({
+      page,
+    }) => {
+      const documentTitles = documentsSection(page).getByRole('heading', { level: 3 });
+      const sort = page.getByRole('navigation', { name: 'Trier les résultats' });
+
+      await page.goto('/mon-espace/recherche/?q=fichezorg');
+      await expect(sort.getByRole('link', { name: 'Pertinence' })).toHaveAttribute('aria-current', 'true');
+      await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 12/);
+      // The publication date of a document, as on the public search.
+      await expect(
+        documentsSection(page).getByRole('listitem').first().locator('time'),
+      ).toHaveAttribute('datetime', '2026-01-12');
+
+      await sort.getByRole('link', { name: 'Plus ancien' }).click();
+      await expect(page).toHaveURL(/[?&]tri=ancien/);
+      await expect(sort.getByRole('link', { name: 'Plus ancien' })).toHaveAttribute('aria-current', 'true');
+      await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 01/);
+
+      // « En afficher plus » keeps the order.
+      await documentsSection(page).getByRole('link', { name: 'En afficher plus' }).click();
+      await expect(page).toHaveURL(/[?&]tri=ancien/);
+      await expect(documentTitles.last()).toHaveText(/^\s*Fiche fichezorg 12/);
+
+      await sort.getByRole('link', { name: 'Plus récent' }).click();
+      await expect(page).toHaveURL(/[?&]tri=recent/);
+      await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 12/);
+    });
+
     test('the black bar magnifier opens and closes the search on mobile', async ({
       page,
       isMobile,
