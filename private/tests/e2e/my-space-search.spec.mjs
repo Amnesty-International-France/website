@@ -152,7 +152,10 @@ test.describe('Mon espace search (AIF-440)', () => {
       const sort = page.getByRole('navigation', { name: 'Trier les résultats' });
 
       await page.goto('/mon-espace/recherche/?q=fichezorg');
-      await expect(sort.getByRole('link', { name: 'Pertinence' })).toHaveAttribute('aria-current', 'true');
+      await expect(sort.getByRole('link', { name: 'Pertinence' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
       await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 12/);
       // The publication date of a document, as on the public search.
       await expect(
@@ -161,7 +164,10 @@ test.describe('Mon espace search (AIF-440)', () => {
 
       await sort.getByRole('link', { name: 'Plus ancien' }).click();
       await expect(page).toHaveURL(/[?&]tri=ancien/);
-      await expect(sort.getByRole('link', { name: 'Plus ancien' })).toHaveAttribute('aria-current', 'true');
+      await expect(sort.getByRole('link', { name: 'Plus ancien' })).toHaveAttribute(
+        'aria-current',
+        'true',
+      );
       await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 01/);
 
       // « En afficher plus » keeps the order.
