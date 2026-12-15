@@ -384,12 +384,13 @@ if (!function_exists('aif_my_space_search_snippet')) {
      * Passage of a content around the longest word of the term it holds, from
      * its excerpt, else from its text, so that the member sees why it is a
      * result: a word that starts there, else a part of a word. Empty when
-     * neither shows the word (it sits in the title alone, or in hidden markup).
+     * neither shows the word (it sits in the title alone, or in hidden markup),
+     * and for a content protected by a password, whose text stays hidden.
      */
     function aif_my_space_search_snippet(object $post, string $term): string
     {
         $stems = aif_my_space_search_stems($term);
-        if (!$stems) {
+        if (!$stems || (string) ($post->post_password ?? '') !== '') {
             return '';
         }
 

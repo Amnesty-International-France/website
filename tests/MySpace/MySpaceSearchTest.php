@@ -276,6 +276,17 @@ final class MySpaceSearchTest extends TestCase
         self::assertSame('&lt;b&gt;', aif_my_space_search_highlight('<b>', '  '));
     }
 
+    public function testContentSnippetHidesTheTextOfAProtectedContent(): void
+    {
+        $post = $this->post('page', [
+            'post_password' => 'secret',
+            'post_excerpt'  => 'Agir contre la discrimination.',
+            'post_content'  => '<p>Discriminations encore.</p>',
+        ]);
+
+        self::assertSame('', aif_my_space_search_snippet($post, 'discriminations'));
+    }
+
     public function testHighlightMarksAShortWordOnlyWhole(): void
     {
         self::assertSame(
