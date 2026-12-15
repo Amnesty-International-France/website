@@ -127,8 +127,8 @@ if (!function_exists('aif_my_space_search_query_args')) {
      * WP_Query arguments of a search group.
      *
      * Both groups are ordered by date, the most recent first unless the order
-     * is "ancien". With "pertinence", aif_my_space_search_orderby() puts first
-     * the results whose title holds the term.
+     * is "ancien". With "pertinence", aif_my_space_search_orderby() orders them
+     * by its relevance score first.
      *
      * @param string $group 'contents' or 'documents'
      *
@@ -172,9 +172,11 @@ if (!function_exists('aif_my_space_search_where')) {
     /**
      * posts_where filter restricting a search group to Mon espace.
      *
-     * Each word matches in its singular and plural forms (aif_my_space_search_stems()).
+     * Each word matches in its singular and plural forms
+     * (aif_my_space_search_match_sql()).
      *
-     * - contents: every word of the term in the title, text or excerpt; pages
+     * - contents: every word of the term in the title, text or excerpt, in
+     *   the title alone for a content protected by a password; pages
      *   of Mon espace only (never the public site), Mon espace news, trainings,
      *   and the petitions still running (as listed in Mon espace);
      * - documents: every word of the term in the title or Extrait
@@ -190,13 +192,9 @@ if (!function_exists('aif_my_space_search_where')) {
 
         if ($group === 'documents') {
             $words = [];
-            foreach (aif_my_space_search_stems((string) $query->get('aif_my_space_search_term')) as $word) {
-                $like    = '%' . $wpdb->esc_like($word) . '%';
-                $words[] = $wpdb->prepare(
-                    "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
-                    $like,
-                    $like
-                );
+            foreach (aif_my_space_search_terms((string) $query->get('aif_my_space_search_term')) as $stem => $word) {
+                $words[] = '(' . aif_my_space_search_match_sql("{$wpdb->posts}.post_title", $stem, $word)
+                    . ' OR ' . aif_my_space_search_match_sql("{$wpdb->posts}.post_excerpt", $stem, $word) . ')';
             }
 
             return $where . ' AND (' . ($words ? implode(' AND ', $words) : '0 = 1') . ')';
@@ -221,15 +219,13 @@ if (!function_exists('aif_my_space_search_where')) {
             current_time('Y-m-d')
         );
 
+        // The text and excerpt of a content protected by a password stay hidden.
         $words = [];
-        foreach (aif_my_space_search_stems((string) $query->get('aif_my_space_search_term')) as $word) {
-            $like    = '%' . $wpdb->esc_like($word) . '%';
-            $words[] = $wpdb->prepare(
-                "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
-                $like,
-                $like,
-                $like
-            );
+        foreach (aif_my_space_search_terms((string) $query->get('aif_my_space_search_term')) as $stem => $word) {
+            $words[] = '(' . aif_my_space_search_match_sql("{$wpdb->posts}.post_title", $stem, $word)
+                . " OR ({$wpdb->posts}.post_password = '' AND ("
+                . aif_my_space_search_match_sql("{$wpdb->posts}.post_content", $stem, $word)
+                . ' OR ' . aif_my_space_search_match_sql("{$wpdb->posts}.post_excerpt", $stem, $word) . ')))';
         }
         $text = $words ? implode(' AND ', $words) : '0 = 1';
 
@@ -255,7 +251,9 @@ if (!function_exists('aif_my_space_search_stem')) {
     /**
      * Root of a search word, lowercase and without its plural mark, so that
      * "discriminations" also finds "discrimination" or "non-discrimination".
-     * A final "s" or "x" is dropped from a word of more than 4 letters.
+     * A final "s" or "x" is dropped from a word of more than 4 letters; the
+     * root only matches at the end of a word (aif_my_space_search_match_sql()),
+     * so that "temps" does not find "contemporain".
      */
     function aif_my_space_search_stem(string $word): string
     {
@@ -273,24 +271,83 @@ if (!function_exists('aif_my_space_search_stems')) {
      */
     function aif_my_space_search_stems(string $term): array
     {
-        return array_values(array_unique(array_map('aif_my_space_search_stem', aif_my_space_search_words($term))));
+        return array_map('strval', array_keys(aif_my_space_search_terms($term)));
     }
 }
+
+if (!function_exists('aif_my_space_search_terms')) {
+    /**
+     * Words of a search term, lowercase, by their root: the root is the word
+     * itself unless it lost its plural mark ("discrimination" =>
+     * "discriminations"). A word typed both ways is kept whole ("droit").
+     *
+     * @return array<string,string>
+     */
+    function aif_my_space_search_terms(string $term): array
+    {
+        $terms = [];
+        foreach (aif_my_space_search_words($term) as $word) {
+            $word = mb_strtolower($word, 'UTF-8');
+            $stem = aif_my_space_search_stem($word);
+            if (($terms[$stem] ?? null) !== $stem) {
+                $terms[$stem] = $word;
+            }
+        }
+
+        return $terms;
+    }
+}
+
+if (!function_exists('aif_my_space_search_stem_sql_regex')) {
+    /**
+     * SQL regex (MySQL 8 and MariaDB) of a root at the end of a word, with or
+     * without its plural mark: "discrimination" in "non-discrimination" or
+     * "discriminations", not "temp" in "contemporain" or "tempête".
+     */
+    function aif_my_space_search_stem_sql_regex(string $stem): string
+    {
+        return preg_quote($stem) . '(?=[sx]?(?![[:alnum:]]))';
+    }
+}
+
+if (!function_exists('aif_my_space_search_match_sql')) {
+    /**
+     * SQL condition of a column holding a word of the term: the word itself
+     * anywhere, as WordPress searches, or its root at the end of a word.
+     */
+    function aif_my_space_search_match_sql(string $column, string $stem, string $word): string
+    {
+        global $wpdb;
+
+        $like = $wpdb->prepare("{$column} LIKE %s", '%' . $wpdb->esc_like($word) . '%');
+
+        return $stem === $word ? $like : '(' . $like . $wpdb->prepare(" OR {$column} REGEXP %s", aif_my_space_search_stem_sql_regex($stem)) . ')';
+    }
+}
+
+/** Stems of at most this many letters only match a whole word, so that "de" does not mark "demande". */
+const AIF_MY_SPACE_SEARCH_SHORT_STEM = 3;
 
 /** Weights of the relevance score: where a word is found counts more than how often. */
 const AIF_MY_SPACE_SEARCH_SCORE_TERM_IN_TITLE = 20;
 const AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_TITLE = 10;
 const AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_EXCERPT = 3;
-/** At most this many occurrences of a word in the text count, so that a long page does not win on its length. */
-const AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES = 5;
+/**
+ * At most this many occurrences of a word in the text count, so that a long
+ * page does not win on its length, nor on the word in its markup alone (block
+ * attributes, image names): the text weighs less than the excerpt.
+ */
+const AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES = 2;
 
 if (!function_exists('aif_my_space_search_orderby')) {
     /**
      * posts_orderby filter of both groups, ordered by relevance: a score
      * where the whole term in the title weighs most, then each word in the
-     * title, then in the excerpt, then how often it appears in the text (up
-     * to 5 times); the most recent first among equal scores. The "recent"
-     * and "ancien" orders keep the date order alone.
+     * title, then in the excerpt, then, for the contents, how often it
+     * appears in the text (up to 2 times, words of more than 3 letters
+     * only); the most recent first among equal scores. Only the title of a
+     * content protected by a password counts. The "recent" and "ancien"
+     * orders keep the date order alone.
      *
      * @param WP_Query $query
      */
@@ -314,19 +371,23 @@ if (!function_exists('aif_my_space_search_orderby')) {
             ),
         ];
 
-        foreach (aif_my_space_search_stems($term) as $stem) {
-            $like    = '%' . $wpdb->esc_like($stem) . '%';
-            $score[] = $wpdb->prepare(
-                "({$wpdb->posts}.post_title LIKE %s) * %d + ({$wpdb->posts}.post_excerpt LIKE %s) * %d"
-                . " + LEAST(%d, (CHAR_LENGTH({$wpdb->posts}.post_content) - CHAR_LENGTH(REPLACE(LOWER({$wpdb->posts}.post_content), %s, ''))) / %d)",
-                $like,
-                AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_TITLE,
-                $like,
-                AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_EXCERPT,
-                AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES,
-                $stem,
-                mb_strlen($stem, 'UTF-8')
-            );
+        $contents = $query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR) === 'contents';
+        $visible  = "{$wpdb->posts}.post_password = ''";
+
+        foreach (aif_my_space_search_terms($term) as $stem => $word) {
+            $stem    = (string) $stem;
+            $score[] = '(' . aif_my_space_search_match_sql("{$wpdb->posts}.post_title", $stem, $word) . ') * ' . AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_TITLE
+                . " + ({$visible} AND " . aif_my_space_search_match_sql("{$wpdb->posts}.post_excerpt", $stem, $word) . ') * ' . AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_EXCERPT;
+
+            // Documents are not searched in their text; a short word is often part of another ("loi" in "emploi").
+            if (!$contents || mb_strlen($stem, 'UTF-8') <= AIF_MY_SPACE_SEARCH_SHORT_STEM) {
+                continue;
+            }
+            $removed = $stem === $word
+                ? $wpdb->prepare("REPLACE(LOWER({$wpdb->posts}.post_content), %s, '')", $word)
+                : $wpdb->prepare("REGEXP_REPLACE(LOWER({$wpdb->posts}.post_content), %s, '')", aif_my_space_search_stem_sql_regex($stem));
+            $score[] = "({$visible}) * LEAST(" . AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES
+                . ", (CHAR_LENGTH({$wpdb->posts}.post_content) - CHAR_LENGTH({$removed})) / " . mb_strlen($stem, 'UTF-8') . ')';
         }
 
         return '(' . implode(' + ', $score) . ') DESC, ' . $orderby;
@@ -350,28 +411,42 @@ if (!function_exists('aif_my_space_search_plain_text')) {
     }
 }
 
-/** Stems of at most this many letters only match a whole word, so that "de" does not mark "demande". */
-const AIF_MY_SPACE_SEARCH_SHORT_STEM = 3;
-
 if (!function_exists('aif_my_space_search_word_regex')) {
     /**
-     * Regex, without delimiters, of the words found by the stems, whole: a
-     * word starting with a stem ("droit" finds "droits", "climat" finds
-     * "climatique"), or equal to a short stem and its plural ("de", "des").
-     *
-     * @param string[] $stems
+     * Regex, without delimiters, of the words found by a word of the term,
+     * whole: a word starting with it ("droit" finds "droits", "climat"
+     * finds "climatique"), or ending with its root ("discrimination" for
+     * "discriminations"), or equal to a short word and its plural ("de",
+     * "des"). With $inside, the part of a word holding it ("bus" in "abus").
      */
-    function aif_my_space_search_word_regex(array $stems): string
+    function aif_my_space_search_word_regex(string $stem, string $word, bool $inside = false): string
     {
-        // Longest first, so that a word is not cut by a shorter one it contains.
-        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
-        $words = array_map(
-            static fn (string $stem): string => preg_quote($stem, '/')
-                . (mb_strlen($stem, 'UTF-8') <= AIF_MY_SPACE_SEARCH_SHORT_STEM ? '[sx]?(?![\p{L}\p{N}])' : '[\p{L}\p{N}]*'),
-            $stems
-        );
+        $end = '[sx]?(?![\p{L}\p{N}])';
+        if ($inside) {
+            return $stem === $word ? preg_quote($word, '/') : '(?:' . preg_quote($word, '/') . '|' . preg_quote($stem, '/') . '(?=' . $end . '))';
+        }
+        if (mb_strlen($stem, 'UTF-8') <= AIF_MY_SPACE_SEARCH_SHORT_STEM) {
+            return '(?<![\p{L}\p{N}])' . preg_quote($stem, '/') . $end;
+        }
+        $regex = preg_quote($word, '/') . '[\p{L}\p{N}]*';
 
-        return '(?<![\p{L}\p{N}])(?:' . implode('|', $words) . ')';
+        return '(?<![\p{L}\p{N}])' . ($stem === $word ? $regex : '(?:' . $regex . '|' . preg_quote($stem, '/') . $end . ')');
+    }
+}
+
+if (!function_exists('aif_my_space_search_longest_first')) {
+    /**
+     * Words of the term by their root, the longest first, so that a word is
+     * not cut by a shorter one it contains.
+     *
+     * @return array<string,string>
+     */
+    function aif_my_space_search_longest_first(string $term): array
+    {
+        $terms = aif_my_space_search_terms($term);
+        uksort($terms, static fn ($a, $b): int => mb_strlen((string) $b, 'UTF-8') <=> mb_strlen((string) $a, 'UTF-8'));
+
+        return $terms;
     }
 }
 
@@ -389,14 +464,13 @@ if (!function_exists('aif_my_space_search_snippet')) {
      */
     function aif_my_space_search_snippet(object $post, string $term): string
     {
-        $stems = aif_my_space_search_stems($term);
-        if (!$stems || (string) ($post->post_password ?? '') !== '') {
+        if (!aif_my_space_search_terms($term) || (string) ($post->post_password ?? '') !== '') {
             return '';
         }
 
         foreach ([(string) ($post->post_excerpt ?? ''), (string) ($post->post_content ?? '')] as $source) {
             $text = aif_my_space_search_plain_text($source);
-            $at   = aif_my_space_search_word_position($text, $stems);
+            $at   = aif_my_space_search_word_position($text, $term);
             if ($at === null) {
                 continue;
             }
@@ -423,24 +497,18 @@ if (!function_exists('aif_my_space_search_snippet')) {
 
 if (!function_exists('aif_my_space_search_word_position')) {
     /**
-     * Position, in characters, of the longest stem found in a text: where a
-     * word starts with it, else anywhere. Null when the text holds none.
-     *
-     * @param string[] $stems
+     * Position, in characters, of the longest word of the term found in a
+     * text: a whole word (aif_my_space_search_word_regex()), else the part of
+     * a word holding it. Null when the text holds none.
      */
-    function aif_my_space_search_word_position(string $text, array $stems): ?int
+    function aif_my_space_search_word_position(string $text, string $term): ?int
     {
-        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
-
-        foreach ($stems as $stem) {
-            if (preg_match('/' . aif_my_space_search_word_regex([$stem]) . '/iu', $text, $match, PREG_OFFSET_CAPTURE)) {
-                return mb_strlen(substr($text, 0, $match[0][1]), 'UTF-8');
-            }
-        }
-        foreach ($stems as $stem) {
-            $found = mb_stripos($text, $stem, 0, 'UTF-8');
-            if ($found !== false) {
-                return $found;
+        $terms = aif_my_space_search_longest_first($term);
+        foreach ([false, true] as $inside) {
+            foreach ($terms as $stem => $word) {
+                if (preg_match('/' . aif_my_space_search_word_regex((string) $stem, $word, $inside) . '/iu', $text, $match, PREG_OFFSET_CAPTURE)) {
+                    return mb_strlen(substr($text, 0, $match[0][1]), 'UTF-8');
+                }
             }
         }
 
@@ -450,17 +518,23 @@ if (!function_exists('aif_my_space_search_word_position')) {
 
 if (!function_exists('aif_my_space_search_highlight')) {
     /**
-     * HTML of a text, escaped, with the words starting with a word of the
-     * term in <mark> (aif_my_space_search_word_regex()).
+     * HTML of a text, escaped, with the words of the term in <mark>: whole
+     * (aif_my_space_search_word_regex()), or the part of a word holding one
+     * when the text has it in no other way, as the snippet shows it.
      */
     function aif_my_space_search_highlight(string $text, string $term): string
     {
-        $stems = aif_my_space_search_stems($term);
-        if (!$stems) {
+        $terms = aif_my_space_search_longest_first($term);
+        if (!$terms) {
             return esc_html($text);
         }
 
-        $pattern = '/(' . aif_my_space_search_word_regex($stems) . ')/iu';
+        $regexes = [];
+        foreach ($terms as $stem => $word) {
+            $regex     = aif_my_space_search_word_regex((string) $stem, $word);
+            $regexes[] = preg_match('/' . $regex . '/iu', $text) ? $regex : aif_my_space_search_word_regex((string) $stem, $word, true);
+        }
+        $pattern = '/(' . implode('|', $regexes) . ')/iu';
         $parts   = preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
 
         $html = '';
