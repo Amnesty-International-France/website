@@ -481,6 +481,10 @@ if (!function_exists('aif_my_space_search')) {
 
         foreach (['pages' => ['contents', $pages_limit], 'documents' => ['documents', $documents_limit]] as $key => [$group, $limit]) {
             $query = new WP_Query(aif_my_space_search_query_args($term, $group, $limit, $sort));
+            if ($group === 'contents') {
+                // Loads the main images of the contents in one query, not one per result.
+                update_post_thumbnail_cache($query);
+            }
 
             $results[$key] = [
                 'items' => array_map('aif_my_space_search_result', $query->posts),
