@@ -78,6 +78,13 @@ final class MySpaceSearchTest extends TestCase
             }
         }
 
+        if (!function_exists('esc_html')) {
+            function esc_html(string $text): string
+            {
+                return htmlspecialchars($text, ENT_QUOTES, 'UTF-8');
+            }
+        }
+
         if (!function_exists('wp_strip_all_tags')) {
             function wp_strip_all_tags(string $text): string
             {
@@ -193,17 +200,80 @@ final class MySpaceSearchTest extends TestCase
         self::assertCount(10, aif_my_space_search_words(implode(' ', range(1, 15))));
     }
 
-    public function testResultsWithTheTermInTheirTitleComeFirstByDefault(): void
+    public function testRelevanceScoreWeighsTheTitleFirstThenTheExcerptThenTheText(): void
     {
         foreach (['contents', 'documents'] as $group) {
             $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
                 'aif_my_space_search'      => $group,
-                'aif_my_space_search_term' => ' climat ',
+                'aif_my_space_search_term' => ' Discriminations ',
             ]));
 
-            self::assertSame("wp_posts.post_title LIKE '%climat%' DESC, wp_posts.post_date DESC", $orderby, $group);
+            self::assertSame(
+                "((wp_posts.post_title LIKE '%Discriminations%') * 20"
+                . " + (wp_posts.post_title LIKE '%discrimination%') * 10 + (wp_posts.post_excerpt LIKE '%discrimination%') * 3"
+                . " + LEAST(5, (CHAR_LENGTH(wp_posts.post_content) - CHAR_LENGTH(REPLACE(LOWER(wp_posts.post_content), 'discrimination', ''))) / 14)"
+                . ') DESC, wp_posts.post_date DESC',
+                $orderby,
+                $group
+            );
         }
         self::assertSame('wp_posts.post_date DESC', aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([])));
+    }
+
+    public function testRelevanceScoreAddsEachWord(): void
+    {
+        $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+            'aif_my_space_search'      => 'contents',
+            'aif_my_space_search_term' => 'vie militante',
+        ]));
+
+        self::assertStringContainsString("(wp_posts.post_title LIKE '%vie militante%') * 20 + (wp_posts.post_title LIKE '%vie%') * 10", $orderby);
+        self::assertStringContainsString(" + (wp_posts.post_title LIKE '%militante%') * 10", $orderby);
+    }
+
+    public function testWordsMatchTheirSingularAndPlural(): void
+    {
+        self::assertSame('discrimination', aif_my_space_search_stem('Discriminations'));
+        self::assertSame('travau', aif_my_space_search_stem('travaux'));
+        self::assertSame('bus', aif_my_space_search_stem('bus'), 'A short word keeps its last letter.');
+        self::assertSame(['droit', 'femme'], aif_my_space_search_stems('droits Femmes droit'));
+
+        $where = aif_my_space_search_where('', $this->query([
+            'aif_my_space_search'      => 'documents',
+            'aif_my_space_search_term' => 'rapports',
+        ]));
+        self::assertSame(" AND ((wp_posts.post_title LIKE '%rapport%' OR wp_posts.post_excerpt LIKE '%rapport%'))", $where);
+    }
+
+    public function testContentSnippetShowsThePassageWhereTheWordIs(): void
+    {
+        $content = '<!-- wp:paragraph {"className":"discrimination-cachee"} --><p>' . str_repeat('Introduction longue. ', 10)
+            . 'Nous luttons contre les <strong>discriminations</strong> au quotidien. ' . str_repeat('Suite du texte. ', 20) . '</p><!-- /wp:paragraph -->';
+        $snippet = aif_my_space_search_snippet($this->post('page', ['post_content' => $content]), 'discriminations');
+
+        self::assertStringStartsWith('… ', $snippet);
+        self::assertStringEndsWith(' …', $snippet);
+        self::assertStringContainsString('Nous luttons contre les discriminations au quotidien.', $snippet);
+        self::assertStringNotContainsString('discrimination-cachee', $snippet, 'Block markup is not text.');
+        self::assertLessThanOrEqual(AIF_MY_SPACE_SEARCH_SNIPPET_BEFORE + AIF_MY_SPACE_SEARCH_SNIPPET_AFTER + 4, mb_strlen($snippet));
+    }
+
+    public function testContentSnippetPrefersTheExcerptAndIsEmptyWithoutTheWord(): void
+    {
+        $post = $this->post('training', ['post_excerpt' => 'Agir contre la discrimination.', 'post_content' => '<p>Discriminations encore.</p>']);
+        self::assertSame('Agir contre la discrimination.', aif_my_space_search_snippet($post, 'discriminations'));
+
+        $post = $this->post('page', ['post_content' => '<!-- wp:pattern {"slug":"amnesty/discriminations"} /-->']);
+        self::assertSame('', aif_my_space_search_snippet($post, 'discriminations'));
+    }
+
+    public function testHighlightMarksTheWordsAndEscapesTheRest(): void
+    {
+        self::assertSame(
+            'Lutter contre les <mark>Discrimination</mark>s &lt;b&gt; et la non-<mark>discrimination</mark>',
+            aif_my_space_search_highlight('Lutter contre les Discriminations <b> et la non-discrimination', 'discriminations')
+        );
+        self::assertSame('&lt;b&gt;', aif_my_space_search_highlight('<b>', '  '));
     }
 
     public function testDateOrdersKeepTheDateAlone(): void
@@ -260,7 +330,7 @@ final class MySpaceSearchTest extends TestCase
         ]));
 
         self::assertStringContainsString("wp_posts.post_title LIKE '%rapport%'", $where);
-        self::assertStringContainsString(") AND (wp_posts.post_title LIKE '%groupes%'", $where);
+        self::assertStringContainsString(") AND (wp_posts.post_title LIKE '%groupe%'", $where);
         self::assertStringNotContainsString('rapport groupes', $where);
     }
 
@@ -385,11 +455,12 @@ final class MySpaceSearchTest extends TestCase
         self::assertSame(0, aif_my_space_search_result($this->post('document'))['image_id']);
     }
 
-    public function testPageResultHasNoExtrait(): void
+    public function testPageResultShowsWhereTheTermIsNotItsExcerptAlone(): void
     {
-        $result = aif_my_space_search_result($this->post('page', ['post_excerpt' => 'Résumé']));
+        $result = aif_my_space_search_result($this->post('page', ['post_excerpt' => 'Résumé', 'post_content' => '<p>Le climat change.</p>']), 'climat');
 
-        self::assertSame('', $result['excerpt']);
+        self::assertSame('Le climat change.', $result['excerpt']);
+        self::assertSame('', aif_my_space_search_result($this->post('page', ['post_excerpt' => 'Résumé']))['excerpt']);
         self::assertSame(['Page'], $result['badges']);
         self::assertNull($result['file']);
     }

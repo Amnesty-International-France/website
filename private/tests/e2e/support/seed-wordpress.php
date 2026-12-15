@@ -306,6 +306,30 @@ if ($donor_space_page && !get_page_by_path('mon-espace/e2e-recherche-page')) {
     }
 }
 
+// Relevance of the Mon espace search: an older actuality holding the
+// singular in its title comes before a more recent page holding the plural
+// in its text alone.
+if ($donor_space_page && !get_page_by_path('mon-espace/e2e-recherche-pertinence')) {
+    aif_e2e_insert_post([
+        'post_title' => 'Page récente (e2e pertinence)',
+        'post_name' => 'e2e-recherche-pertinence',
+        'post_parent' => $donor_space_page->ID,
+        'post_content' => '<!-- wp:paragraph --><p>' . str_repeat('Un long préambule. ', 8) . 'Nous luttons contre les pertinzorgs au quotidien.</p><!-- /wp:paragraph -->',
+        'post_date' => '2026-06-01 10:00:00',
+        'post_date_gmt' => get_gmt_from_date('2026-06-01 10:00:00'),
+        'guid' => home_url('/mon-espace/e2e-recherche-pertinence/'),
+    ]);
+
+    aif_e2e_insert_post([
+        'post_title' => 'Actualité contre la non-pertinzorg (e2e pertinence)',
+        'post_name' => 'e2e-recherche-pertinence-actualite',
+        'post_type' => 'actualities-my-space',
+        'post_date' => '2025-01-01 10:00:00',
+        'post_date_gmt' => get_gmt_from_date('2025-01-01 10:00:00'),
+        'guid' => home_url('/?post_type=actualities-my-space&p=e2e-recherche-pertinence-actualite'),
+    ]);
+}
+
 $aif_e2e_donors = [
     'e2e-unverified-donor@example.test' => ['password' => 'E2e-Unverified-1!', 'verified' => false],
     'e2e-verified-donor@example.test' => ['password' => 'E2e-Verified-1!', 'verified' => true],

@@ -172,6 +172,8 @@ if (!function_exists('aif_my_space_search_where')) {
     /**
      * posts_where filter restricting a search group to Mon espace.
      *
+     * Each word matches in its singular and plural forms (aif_my_space_search_stems()).
+     *
      * - contents: every word of the term in the title, text or excerpt; pages
      *   of Mon espace only (never the public site), Mon espace news, trainings,
      *   and the petitions still running (as listed in Mon espace);
@@ -188,7 +190,7 @@ if (!function_exists('aif_my_space_search_where')) {
 
         if ($group === 'documents') {
             $words = [];
-            foreach (aif_my_space_search_words((string) $query->get('aif_my_space_search_term')) as $word) {
+            foreach (aif_my_space_search_stems((string) $query->get('aif_my_space_search_term')) as $word) {
                 $like    = '%' . $wpdb->esc_like($word) . '%';
                 $words[] = $wpdb->prepare(
                     "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
@@ -220,7 +222,7 @@ if (!function_exists('aif_my_space_search_where')) {
         );
 
         $words = [];
-        foreach (aif_my_space_search_words((string) $query->get('aif_my_space_search_term')) as $word) {
+        foreach (aif_my_space_search_stems((string) $query->get('aif_my_space_search_term')) as $word) {
             $like    = '%' . $wpdb->esc_like($word) . '%';
             $words[] = $wpdb->prepare(
                 "({$wpdb->posts}.post_title LIKE %s OR {$wpdb->posts}.post_content LIKE %s OR {$wpdb->posts}.post_excerpt LIKE %s)",
@@ -249,10 +251,45 @@ if (!function_exists('aif_my_space_search_words')) {
     }
 }
 
+if (!function_exists('aif_my_space_search_stem')) {
+    /**
+     * Root of a search word, lowercase and without its plural mark, so that
+     * "discriminations" also finds "discrimination" or "non-discrimination".
+     * A final "s" or "x" is dropped from a word of more than 4 letters.
+     */
+    function aif_my_space_search_stem(string $word): string
+    {
+        $word = mb_strtolower($word, 'UTF-8');
+
+        return mb_strlen($word, 'UTF-8') > 4 && preg_match('/[sx]$/u', $word) ? mb_substr($word, 0, -1, 'UTF-8') : $word;
+    }
+}
+
+if (!function_exists('aif_my_space_search_stems')) {
+    /**
+     * Roots of the words of a search term.
+     *
+     * @return string[]
+     */
+    function aif_my_space_search_stems(string $term): array
+    {
+        return array_values(array_unique(array_map('aif_my_space_search_stem', aif_my_space_search_words($term))));
+    }
+}
+
+/** Weights of the relevance score: where a word is found counts more than how often. */
+const AIF_MY_SPACE_SEARCH_SCORE_TERM_IN_TITLE = 20;
+const AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_TITLE = 10;
+const AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_EXCERPT = 3;
+/** At most this many occurrences of a word in the text count, so that a long page does not win on its length. */
+const AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES = 5;
+
 if (!function_exists('aif_my_space_search_orderby')) {
     /**
-     * posts_orderby filter of both groups, ordered by relevance: results
-     * whose title holds the term first, then the most recent. The "recent"
+     * posts_orderby filter of both groups, ordered by relevance: a score
+     * where the whole term in the title weighs most, then each word in the
+     * title, then in the excerpt, then how often it appears in the text (up
+     * to 5 times); the most recent first among equal scores. The "recent"
      * and "ancien" orders keep the date order alone.
      *
      * @param WP_Query $query
@@ -267,9 +304,124 @@ if (!function_exists('aif_my_space_search_orderby')) {
             return $orderby;
         }
 
-        $like = '%' . $wpdb->esc_like(trim((string) $query->get('aif_my_space_search_term'))) . '%';
+        $term  = trim((string) $query->get('aif_my_space_search_term'));
+        $score = [
+            $wpdb->prepare(
+                "({$wpdb->posts}.post_title LIKE %s) * %d",
+                '%' . $wpdb->esc_like($term) . '%',
+                AIF_MY_SPACE_SEARCH_SCORE_TERM_IN_TITLE
+            ),
+        ];
 
-        return $wpdb->prepare("{$wpdb->posts}.post_title LIKE %s DESC, ", $like) . $orderby;
+        foreach (aif_my_space_search_stems($term) as $stem) {
+            $like    = '%' . $wpdb->esc_like($stem) . '%';
+            $score[] = $wpdb->prepare(
+                "({$wpdb->posts}.post_title LIKE %s) * %d + ({$wpdb->posts}.post_excerpt LIKE %s) * %d"
+                . " + LEAST(%d, (CHAR_LENGTH({$wpdb->posts}.post_content) - CHAR_LENGTH(REPLACE(LOWER({$wpdb->posts}.post_content), %s, ''))) / %d)",
+                $like,
+                AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_TITLE,
+                $like,
+                AIF_MY_SPACE_SEARCH_SCORE_WORD_IN_EXCERPT,
+                AIF_MY_SPACE_SEARCH_SCORE_MAX_OCCURRENCES,
+                $stem,
+                mb_strlen($stem, 'UTF-8')
+            );
+        }
+
+        return '(' . implode(' + ', $score) . ') DESC, ' . $orderby;
+    }
+}
+
+if (!function_exists('aif_my_space_search_plain_text')) {
+    /**
+     * Visible text of a content: without its block comments, tags and
+     * shortcodes, on a single line.
+     */
+    function aif_my_space_search_plain_text(string $content): string
+    {
+        $content = preg_replace('/<!--.*?-->/s', ' ', $content) ?? '';
+        if (function_exists('strip_shortcodes')) {
+            $content = strip_shortcodes($content);
+        }
+        $content = html_entity_decode(wp_strip_all_tags($content), ENT_QUOTES, 'UTF-8');
+
+        return trim(preg_replace('/\s+/u', ' ', $content) ?? '');
+    }
+}
+
+/** Characters shown before and after the first word found, in a content's snippet. */
+const AIF_MY_SPACE_SEARCH_SNIPPET_BEFORE = 80;
+const AIF_MY_SPACE_SEARCH_SNIPPET_AFTER = 160;
+
+if (!function_exists('aif_my_space_search_snippet')) {
+    /**
+     * Passage of a content around the first word of the term it holds, from
+     * its excerpt, else from its text, so that the member sees why it is a
+     * result. Empty when neither shows the word (it sits in the title alone,
+     * or in hidden markup).
+     */
+    function aif_my_space_search_snippet(object $post, string $term): string
+    {
+        $stems = aif_my_space_search_stems($term);
+        if (!$stems) {
+            return '';
+        }
+
+        foreach ([(string) ($post->post_excerpt ?? ''), (string) ($post->post_content ?? '')] as $source) {
+            $text = aif_my_space_search_plain_text($source);
+            $at   = null;
+            foreach ($stems as $stem) {
+                $found = mb_stripos($text, $stem, 0, 'UTF-8');
+                if ($found !== false && ($at === null || $found < $at)) {
+                    $at = $found;
+                }
+            }
+            if ($at === null) {
+                continue;
+            }
+
+            $length = mb_strlen($text, 'UTF-8');
+            $start  = max(0, $at - AIF_MY_SPACE_SEARCH_SNIPPET_BEFORE);
+            $end    = min($length, $at + AIF_MY_SPACE_SEARCH_SNIPPET_AFTER);
+            // Cut on whole words.
+            if ($start > 0) {
+                $space = mb_strpos($text, ' ', $start, 'UTF-8');
+                $start = $space !== false && $space < $at ? $space + 1 : $start;
+            }
+            if ($end < $length) {
+                $space = mb_strrpos(mb_substr($text, 0, $end, 'UTF-8'), ' ', 0, 'UTF-8');
+                $end   = $space !== false && $space > $at ? $space : $end;
+            }
+
+            return ($start > 0 ? '… ' : '') . mb_substr($text, $start, $end - $start, 'UTF-8') . ($end < $length ? ' …' : '');
+        }
+
+        return '';
+    }
+}
+
+if (!function_exists('aif_my_space_search_highlight')) {
+    /**
+     * HTML of a text, escaped, with the words of the term in <mark>.
+     */
+    function aif_my_space_search_highlight(string $text, string $term): string
+    {
+        $stems = aif_my_space_search_stems($term);
+        if (!$stems) {
+            return esc_html($text);
+        }
+
+        // Longest first, so that a word is not cut by a shorter one it contains.
+        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+        $pattern = '/(' . implode('|', array_map(static fn (string $stem): string => preg_quote($stem, '/'), $stems)) . ')/iu';
+        $parts   = preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
+
+        $html = '';
+        foreach ($parts as $index => $part) {
+            $html .= $index % 2 === 1 ? '<mark>' . esc_html($part) . '</mark>' : esc_html($part);
+        }
+
+        return $html;
     }
 }
 
@@ -431,6 +583,9 @@ if (!function_exists('aif_my_space_search_result')) {
     /**
      * A result as the results page displays it.
      *
+     * The excerpt is a document's Extrait, or the passage of a content where
+     * the term appears (aif_my_space_search_snippet()).
+     *
      * The access level is "member" for every content while Mon espace is
      * reserved to members. It lets the opening of Mon espace show a padlock on
      * reserved contents without rebuilding the search.
@@ -441,7 +596,7 @@ if (!function_exists('aif_my_space_search_result')) {
      *     date:array{iso:string,label:string}|null, image_id:int, access_level:string
      * }
      */
-    function aif_my_space_search_result(object $post): array
+    function aif_my_space_search_result(object $post, string $term = ''): array
     {
         return [
             'id'           => (int) $post->ID,
@@ -449,7 +604,7 @@ if (!function_exists('aif_my_space_search_result')) {
             'url'          => aif_my_space_search_url($post),
             'badges'       => aif_my_space_search_badges($post),
             'location'     => aif_my_space_search_location($post),
-            'excerpt'      => $post->post_type === 'document' ? trim(wp_strip_all_tags((string) $post->post_excerpt)) : '',
+            'excerpt'      => $post->post_type === 'document' ? trim(wp_strip_all_tags((string) $post->post_excerpt)) : aif_my_space_search_snippet($post, $term),
             'file'         => aif_my_space_search_file($post),
             'date'         => aif_my_space_search_date($post),
             'image_id'     => aif_my_space_search_image_id($post),
@@ -487,7 +642,7 @@ if (!function_exists('aif_my_space_search')) {
             }
 
             $results[$key] = [
-                'items' => array_map('aif_my_space_search_result', $query->posts),
+                'items' => array_map(static fn ($post) => aif_my_space_search_result($post, $term), $query->posts),
                 'total' => (int) $query->found_posts,
             ];
         }

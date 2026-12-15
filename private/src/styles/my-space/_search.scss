@@ -376,6 +376,13 @@
     font-size: 16px;
     line-height: 1.5;
     color: var(--wp--preset--color--grey-dark);
+
+    mark {
+      padding: 0 2px;
+      font-weight: bold;
+      color: var(--wp--preset--color--black);
+      background-color: var(--wp--preset--color--primary);
+    }
   }
 
   &__download {
