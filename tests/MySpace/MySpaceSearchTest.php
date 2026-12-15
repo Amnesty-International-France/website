@@ -71,6 +71,13 @@ final class MySpaceSearchTest extends TestCase
             }
         }
 
+        if (!function_exists('mysql2date')) {
+            function mysql2date(string $format, string $date): string
+            {
+                return date($format, strtotime($date));
+            }
+        }
+
         if (!function_exists('wp_strip_all_tags')) {
             function wp_strip_all_tags(string $text): string
             {
@@ -98,7 +105,8 @@ final class MySpaceSearchTest extends TestCase
         unset(
             $GLOBALS['__phpunit_post_terms'][self::DOCUMENT_ID],
             $GLOBALS['__phpunit_post_ancestors'][self::DOCUMENT_ID],
-            $GLOBALS['__phpunit_acf_field_values'][self::DOCUMENT_ID]
+            $GLOBALS['__phpunit_acf_field_values'][self::DOCUMENT_ID],
+            $GLOBALS['__phpunit_post_thumbnail_ids'][self::DOCUMENT_ID]
         );
     }
 
@@ -127,6 +135,7 @@ final class MySpaceSearchTest extends TestCase
             'post_type'    => $post_type,
             'post_name'    => 'mon-contenu',
             'post_excerpt' => '',
+            'post_date'    => '2026-11-05 10:00:00',
         ]);
     }
 
@@ -184,15 +193,50 @@ final class MySpaceSearchTest extends TestCase
         self::assertCount(10, aif_my_space_search_words(implode(' ', range(1, 15))));
     }
 
-    public function testContentsWithTheTermInTheirTitleComeFirst(): void
+    public function testResultsWithTheTermInTheirTitleComeFirstByDefault(): void
     {
-        $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
-            'aif_my_space_search'      => 'contents',
-            'aif_my_space_search_term' => ' climat ',
-        ]));
+        foreach (['contents', 'documents'] as $group) {
+            $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+                'aif_my_space_search'      => $group,
+                'aif_my_space_search_term' => ' climat ',
+            ]));
 
-        self::assertSame("wp_posts.post_title LIKE '%climat%' DESC, wp_posts.post_date DESC", $orderby);
+            self::assertSame("wp_posts.post_title LIKE '%climat%' DESC, wp_posts.post_date DESC", $orderby, $group);
+        }
         self::assertSame('wp_posts.post_date DESC', aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([])));
+    }
+
+    public function testDateOrdersKeepTheDateAlone(): void
+    {
+        foreach (['recent', 'ancien'] as $sort) {
+            self::assertSame('wp_posts.post_date ASC', aif_my_space_search_orderby('wp_posts.post_date ASC', $this->query([
+                'aif_my_space_search'      => 'documents',
+                'aif_my_space_search_term' => 'climat',
+                'aif_my_space_search_sort' => $sort,
+            ])));
+        }
+    }
+
+    public function testSortIsRelevanceUnlessAnotherKnownOrder(): void
+    {
+        self::assertSame('pertinence', aif_my_space_search_sort(null));
+        self::assertSame('pertinence', aif_my_space_search_sort('title-asc'));
+        self::assertSame('recent', aif_my_space_search_sort('recent'));
+        self::assertSame('ancien', aif_my_space_search_sort('ancien'));
+    }
+
+    public function testBothGroupsAreOrderedByDate(): void
+    {
+        foreach (['contents', 'documents'] as $group) {
+            $args = aif_my_space_search_query_args('climat', $group, 10);
+            self::assertSame(['date', 'DESC', 'pertinence'], [$args['orderby'], $args['order'], $args['aif_my_space_search_sort']], $group);
+
+            $args = aif_my_space_search_query_args('climat', $group, 10, 'ancien');
+            self::assertSame(['date', 'ASC', 'ancien'], [$args['orderby'], $args['order'], $args['aif_my_space_search_sort']], $group);
+
+            $args = aif_my_space_search_query_args('climat', $group, 10, 'inconnu');
+            self::assertSame(['DESC', 'pertinence'], [$args['order'], $args['aif_my_space_search_sort']], $group);
+        }
     }
 
     public function testDocumentsMatchTheirTitleOrTheirExtrait(): void
@@ -323,6 +367,22 @@ final class MySpaceSearchTest extends TestCase
         self::assertSame(self::DOCUMENT_ID, $result['id']);
         self::assertSame('Bilan annuel', $result['excerpt']);
         self::assertSame('member', $result['access_level']);
+    }
+
+    public function testResultShowsItsPublicationDateButAPage(): void
+    {
+        self::assertSame(['iso' => '2026-11-05', 'label' => '5 November 2026'], aif_my_space_search_result($this->post('training'))['date']);
+        self::assertSame('2026-11-05', aif_my_space_search_result($this->post('document'))['date']['iso']);
+        self::assertNull(aif_my_space_search_result($this->post('page'))['date']);
+        self::assertNull(aif_my_space_search_date($this->post('petition', ['post_date' => '0000-00-00 00:00:00'])));
+    }
+
+    public function testContentShowsItsMainImageButADocument(): void
+    {
+        $GLOBALS['__phpunit_post_thumbnail_ids'][self::DOCUMENT_ID] = 77;
+
+        self::assertSame(77, aif_my_space_search_result($this->post('actualities-my-space'))['image_id']);
+        self::assertSame(0, aif_my_space_search_result($this->post('document'))['image_id']);
     }
 
     public function testPageResultHasNoExtrait(): void

@@ -284,23 +284,24 @@ if ($donor_space_page && !get_page_by_path('mon-espace/e2e-recherche-page')) {
 
     $aif_e2e_documents = [
         // Found by its title (CA-440-02) and by its Extrait (CA-440-10).
-        'e2e-recherche-proces-verbal' => ['Procès-verbal zorglub (e2e recherche)', 'Compte rendu de la motion quetzalzorg.', true],
+        'e2e-recherche-proces-verbal' => ['Procès-verbal zorglub (e2e recherche)', 'Compte rendu de la motion quetzalzorg.', true, null],
         // A public document is not searched.
-        'e2e-recherche-document-public' => ['Document public zorglub (e2e recherche)', 'quetzalzorg', false],
+        'e2e-recherche-document-public' => ['Document public zorglub (e2e recherche)', 'quetzalzorg', false, null],
     ];
-    // More than 10 private documents for "En afficher plus" (CA-440-12).
+    // More than 10 private documents for "En afficher plus" (CA-440-12),
+    // one a day in January 2026 for the date orders: Fiche 01 is the oldest.
     for ($i = 1; $i <= 12; $i++) {
-        $aif_e2e_documents[sprintf('e2e-recherche-fiche-%02d', $i)] = [sprintf('Fiche fichezorg %02d (e2e recherche)', $i), '', true];
+        $aif_e2e_documents[sprintf('e2e-recherche-fiche-%02d', $i)] = [sprintf('Fiche fichezorg %02d (e2e recherche)', $i), '', true, sprintf('2026-01-%02d 10:00:00', $i)];
     }
 
-    foreach ($aif_e2e_documents as $slug => [$title, $excerpt, $private]) {
+    foreach ($aif_e2e_documents as $slug => [$title, $excerpt, $private, $date]) {
         $document_id = aif_e2e_insert_post([
             'post_title' => $title,
             'post_name' => $slug,
             'post_type' => 'document',
             'post_excerpt' => $excerpt,
             'guid' => home_url('/?post_type=document&p=' . $slug),
-        ]);
+        ] + ($date ? ['post_date' => $date, 'post_date_gmt' => get_gmt_from_date($date)] : []));
         update_post_meta($document_id, 'document_private', $private ? '1' : '0');
     }
 }
