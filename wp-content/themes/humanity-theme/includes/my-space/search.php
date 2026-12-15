@@ -304,7 +304,8 @@ if (!function_exists('aif_my_space_search_orderby')) {
             return $orderby;
         }
 
-        $term  = trim((string) $query->get('aif_my_space_search_term'));
+        // The words joined by a single space, as the title shows them: no quotes nor repeated spaces.
+        $term  = implode(' ', aif_my_space_search_words((string) $query->get('aif_my_space_search_term')));
         $score = [
             $wpdb->prepare(
                 "({$wpdb->posts}.post_title LIKE %s) * %d",
@@ -349,16 +350,41 @@ if (!function_exists('aif_my_space_search_plain_text')) {
     }
 }
 
-/** Characters shown before and after the first word found, in a content's snippet. */
+/** Stems of at most this many letters only match a whole word, so that "de" does not mark "demande". */
+const AIF_MY_SPACE_SEARCH_SHORT_STEM = 3;
+
+if (!function_exists('aif_my_space_search_word_regex')) {
+    /**
+     * Regex, without delimiters, of the words found by the stems, whole: a
+     * word starting with a stem ("droit" finds "droits", "climat" finds
+     * "climatique"), or equal to a short stem and its plural ("de", "des").
+     *
+     * @param string[] $stems
+     */
+    function aif_my_space_search_word_regex(array $stems): string
+    {
+        // Longest first, so that a word is not cut by a shorter one it contains.
+        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+        $words = array_map(
+            static fn (string $stem): string => preg_quote($stem, '/')
+                . (mb_strlen($stem, 'UTF-8') <= AIF_MY_SPACE_SEARCH_SHORT_STEM ? '[sx]?(?![\p{L}\p{N}])' : '[\p{L}\p{N}]*'),
+            $stems
+        );
+
+        return '(?<![\p{L}\p{N}])(?:' . implode('|', $words) . ')';
+    }
+}
+
+/** Characters shown before and after the word found, in a content's snippet. */
 const AIF_MY_SPACE_SEARCH_SNIPPET_BEFORE = 80;
 const AIF_MY_SPACE_SEARCH_SNIPPET_AFTER = 160;
 
 if (!function_exists('aif_my_space_search_snippet')) {
     /**
-     * Passage of a content around the first word of the term it holds, from
+     * Passage of a content around the longest word of the term it holds, from
      * its excerpt, else from its text, so that the member sees why it is a
-     * result. Empty when neither shows the word (it sits in the title alone,
-     * or in hidden markup).
+     * result: a word that starts there, else a part of a word. Empty when
+     * neither shows the word (it sits in the title alone, or in hidden markup).
      */
     function aif_my_space_search_snippet(object $post, string $term): string
     {
@@ -369,13 +395,7 @@ if (!function_exists('aif_my_space_search_snippet')) {
 
         foreach ([(string) ($post->post_excerpt ?? ''), (string) ($post->post_content ?? '')] as $source) {
             $text = aif_my_space_search_plain_text($source);
-            $at   = null;
-            foreach ($stems as $stem) {
-                $found = mb_stripos($text, $stem, 0, 'UTF-8');
-                if ($found !== false && ($at === null || $found < $at)) {
-                    $at = $found;
-                }
-            }
+            $at   = aif_my_space_search_word_position($text, $stems);
             if ($at === null) {
                 continue;
             }
@@ -385,7 +405,7 @@ if (!function_exists('aif_my_space_search_snippet')) {
             $end    = min($length, $at + AIF_MY_SPACE_SEARCH_SNIPPET_AFTER);
             // Cut on whole words.
             if ($start > 0) {
-                $space = mb_strpos($text, ' ', $start, 'UTF-8');
+                $space = mb_strpos($text, ' ', $start - 1, 'UTF-8');
                 $start = $space !== false && $space < $at ? $space + 1 : $start;
             }
             if ($end < $length) {
@@ -400,9 +420,37 @@ if (!function_exists('aif_my_space_search_snippet')) {
     }
 }
 
+if (!function_exists('aif_my_space_search_word_position')) {
+    /**
+     * Position, in characters, of the longest stem found in a text: where a
+     * word starts with it, else anywhere. Null when the text holds none.
+     *
+     * @param string[] $stems
+     */
+    function aif_my_space_search_word_position(string $text, array $stems): ?int
+    {
+        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
+
+        foreach ($stems as $stem) {
+            if (preg_match('/' . aif_my_space_search_word_regex([$stem]) . '/iu', $text, $match, PREG_OFFSET_CAPTURE)) {
+                return mb_strlen(substr($text, 0, $match[0][1]), 'UTF-8');
+            }
+        }
+        foreach ($stems as $stem) {
+            $found = mb_stripos($text, $stem, 0, 'UTF-8');
+            if ($found !== false) {
+                return $found;
+            }
+        }
+
+        return null;
+    }
+}
+
 if (!function_exists('aif_my_space_search_highlight')) {
     /**
-     * HTML of a text, escaped, with the words of the term in <mark>.
+     * HTML of a text, escaped, with the words starting with a word of the
+     * term in <mark> (aif_my_space_search_word_regex()).
      */
     function aif_my_space_search_highlight(string $text, string $term): string
     {
@@ -411,9 +459,7 @@ if (!function_exists('aif_my_space_search_highlight')) {
             return esc_html($text);
         }
 
-        // Longest first, so that a word is not cut by a shorter one it contains.
-        usort($stems, static fn (string $a, string $b): int => mb_strlen($b, 'UTF-8') <=> mb_strlen($a, 'UTF-8'));
-        $pattern = '/(' . implode('|', array_map(static fn (string $stem): string => preg_quote($stem, '/'), $stems)) . ')/iu';
+        $pattern = '/(' . aif_my_space_search_word_regex($stems) . ')/iu';
         $parts   = preg_split($pattern, $text, -1, PREG_SPLIT_DELIM_CAPTURE) ?: [$text];
 
         $html = '';

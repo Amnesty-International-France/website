@@ -270,10 +270,37 @@ final class MySpaceSearchTest extends TestCase
     public function testHighlightMarksTheWordsAndEscapesTheRest(): void
     {
         self::assertSame(
-            'Lutter contre les <mark>Discrimination</mark>s &lt;b&gt; et la non-<mark>discrimination</mark>',
+            'Lutter contre les <mark>Discriminations</mark> &lt;b&gt; et la non-<mark>discrimination</mark>',
             aif_my_space_search_highlight('Lutter contre les Discriminations <b> et la non-discrimination', 'discriminations')
         );
         self::assertSame('&lt;b&gt;', aif_my_space_search_highlight('<b>', '  '));
+    }
+
+    public function testHighlightMarksAShortWordOnlyWhole(): void
+    {
+        self::assertSame(
+            'Une demande <mark>de</mark> soutien, <mark>des</mark> <mark>droits</mark> <mark>climatiques</mark>',
+            aif_my_space_search_highlight('Une demande de soutien, des droits climatiques', 'droits de climat')
+        );
+    }
+
+    public function testContentSnippetShowsTheLongestWordNotAShortOne(): void
+    {
+        $content = '<p>' . str_repeat('Une demande ancienne. ', 12) . 'Nous défendons les droits humains.</p>';
+        $snippet = aif_my_space_search_snippet($this->post('page', ['post_content' => $content]), 'droits de');
+
+        self::assertStringEndsWith('Nous défendons les droits humains.', $snippet);
+        self::assertMatchesRegularExpression('/^… (Une|demande|ancienne\.) /u', $snippet, 'The snippet starts on a whole word.');
+    }
+
+    public function testRelevanceScoreIgnoresTheQuotesOfTheTerm(): void
+    {
+        $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+            'aif_my_space_search'      => 'contents',
+            'aif_my_space_search_term' => '"vie   militante"',
+        ]));
+
+        self::assertStringStartsWith("((wp_posts.post_title LIKE '%vie militante%') * 20", $orderby);
     }
 
     public function testDateOrdersKeepTheDateAlone(): void
