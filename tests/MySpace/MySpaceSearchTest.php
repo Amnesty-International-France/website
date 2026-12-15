@@ -187,8 +187,8 @@ final class MySpaceSearchTest extends TestCase
         ]));
 
         self::assertStringContainsString(
-            " AND ((wp_posts.post_title LIKE '%banquise%' OR wp_posts.post_content LIKE '%banquise%' OR wp_posts.post_excerpt LIKE '%banquise%')"
-            . " AND (wp_posts.post_title LIKE '%fond%' OR wp_posts.post_content LIKE '%fond%' OR wp_posts.post_excerpt LIKE '%fond%')) AND (",
+            " AND ((wp_posts.post_title LIKE '%banquise%' OR (wp_posts.post_password = '' AND (wp_posts.post_content LIKE '%banquise%' OR wp_posts.post_excerpt LIKE '%banquise%')))"
+            . " AND (wp_posts.post_title LIKE '%fond%' OR (wp_posts.post_password = '' AND (wp_posts.post_content LIKE '%fond%' OR wp_posts.post_excerpt LIKE '%fond%')))) AND (",
             $where
         );
     }
@@ -202,21 +202,28 @@ final class MySpaceSearchTest extends TestCase
 
     public function testRelevanceScoreWeighsTheTitleFirstThenTheExcerptThenTheText(): void
     {
-        foreach (['contents', 'documents'] as $group) {
-            $orderby = aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
-                'aif_my_space_search'      => $group,
-                'aif_my_space_search_term' => ' Discriminations ',
-            ]));
+        $regex = "'discrimination(?=[sx]?(?![[:alnum:]]))'";
+        $words = "((wp_posts.post_title LIKE '%Discriminations%') * 20"
+            . " + ((wp_posts.post_title LIKE '%discriminations%' OR wp_posts.post_title REGEXP {$regex})) * 10"
+            . " + (wp_posts.post_password = '' AND (wp_posts.post_excerpt LIKE '%discriminations%' OR wp_posts.post_excerpt REGEXP {$regex})) * 3";
 
-            self::assertSame(
-                "((wp_posts.post_title LIKE '%Discriminations%') * 20"
-                . " + (wp_posts.post_title LIKE '%discrimination%') * 10 + (wp_posts.post_excerpt LIKE '%discrimination%') * 3"
-                . " + LEAST(5, (CHAR_LENGTH(wp_posts.post_content) - CHAR_LENGTH(REPLACE(LOWER(wp_posts.post_content), 'discrimination', ''))) / 14)"
-                . ') DESC, wp_posts.post_date DESC',
-                $orderby,
-                $group
-            );
-        }
+        self::assertSame(
+            $words
+            . " + (wp_posts.post_password = '') * LEAST(2, (CHAR_LENGTH(wp_posts.post_content) - CHAR_LENGTH(REGEXP_REPLACE(LOWER(wp_posts.post_content), {$regex}, ''))) / 14)"
+            . ') DESC, wp_posts.post_date DESC',
+            aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+                'aif_my_space_search'      => 'contents',
+                'aif_my_space_search_term' => ' Discriminations ',
+            ]))
+        );
+        self::assertSame(
+            $words . ') DESC, wp_posts.post_date DESC',
+            aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+                'aif_my_space_search'      => 'documents',
+                'aif_my_space_search_term' => ' Discriminations ',
+            ])),
+            'Documents are not searched in their text: it does not count.'
+        );
         self::assertSame('wp_posts.post_date DESC', aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([])));
     }
 
@@ -229,6 +236,8 @@ final class MySpaceSearchTest extends TestCase
 
         self::assertStringContainsString("(wp_posts.post_title LIKE '%vie militante%') * 20 + (wp_posts.post_title LIKE '%vie%') * 10", $orderby);
         self::assertStringContainsString(" + (wp_posts.post_title LIKE '%militante%') * 10", $orderby);
+        self::assertStringContainsString("REPLACE(LOWER(wp_posts.post_content), 'militante', '')", $orderby);
+        self::assertStringNotContainsString("REPLACE(LOWER(wp_posts.post_content), 'vie', '')", $orderby, 'A short word is not counted in the text.');
     }
 
     public function testWordsMatchTheirSingularAndPlural(): void
@@ -242,7 +251,12 @@ final class MySpaceSearchTest extends TestCase
             'aif_my_space_search'      => 'documents',
             'aif_my_space_search_term' => 'rapports',
         ]));
-        self::assertSame(" AND ((wp_posts.post_title LIKE '%rapport%' OR wp_posts.post_excerpt LIKE '%rapport%'))", $where);
+        self::assertSame(
+            " AND (((wp_posts.post_title LIKE '%rapports%' OR wp_posts.post_title REGEXP 'rapport(?=[sx]?(?![[:alnum:]]))')"
+            . " OR (wp_posts.post_excerpt LIKE '%rapports%' OR wp_posts.post_excerpt REGEXP 'rapport(?=[sx]?(?![[:alnum:]]))')))",
+            $where
+        );
+        self::assertSame(['droit' => 'droit', 'temp' => 'temps'], aif_my_space_search_terms('droits Temps droit'));
     }
 
     public function testContentSnippetShowsThePassageWhereTheWordIs(): void
@@ -285,6 +299,31 @@ final class MySpaceSearchTest extends TestCase
         ]);
 
         self::assertSame('', aif_my_space_search_snippet($post, 'discriminations'));
+    }
+
+    public function testARootWithoutItsPluralOnlyMatchesAtTheEndOfAWord(): void
+    {
+        self::assertSame(
+            'Le <mark>temps</mark> et le contretemps, une température contemporaine',
+            aif_my_space_search_highlight('Le temps et le contretemps, une température contemporaine', 'temps')
+        );
+        self::assertSame(
+            'La non-<mark>discrimination</mark> et les <mark>discriminations</mark>',
+            aif_my_space_search_highlight('La non-discrimination et les discriminations', 'discriminations')
+        );
+
+        $post = $this->post('page', ['post_content' => '<p>Une température contemporaine.</p>']);
+        self::assertSame('', aif_my_space_search_snippet($post, 'temps'));
+    }
+
+    public function testHighlightMarksThePartOfAWordWhereTheSnippetIs(): void
+    {
+        $post    = $this->post('page', ['post_content' => '<p>Lutter contre les abus.</p>']);
+        $snippet = aif_my_space_search_snippet($post, 'bus');
+
+        self::assertSame('Lutter contre les abus.', $snippet);
+        self::assertSame('Lutter contre les a<mark>bus</mark>.', aif_my_space_search_highlight($snippet, 'bus'));
+        self::assertSame('Le <mark>bus</mark> et les abus.', aif_my_space_search_highlight('Le bus et les abus.', 'bus'), 'A whole word first.');
     }
 
     public function testHighlightMarksAShortWordOnlyWhole(): void
@@ -368,7 +407,7 @@ final class MySpaceSearchTest extends TestCase
         ]));
 
         self::assertStringContainsString("wp_posts.post_title LIKE '%rapport%'", $where);
-        self::assertStringContainsString(") AND (wp_posts.post_title LIKE '%groupe%'", $where);
+        self::assertStringContainsString(") AND ((wp_posts.post_title LIKE '%groupes%' OR wp_posts.post_title REGEXP 'groupe(?=[sx]?(?![[:alnum:]]))')", $where);
         self::assertStringNotContainsString('rapport groupes', $where);
     }
 
