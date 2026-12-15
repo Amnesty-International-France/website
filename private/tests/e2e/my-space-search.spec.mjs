@@ -148,8 +148,12 @@ test.describe('Mon espace search (AIF-440)', () => {
     test('orders the results by relevance, then by date on « Plus ancien » and « Plus récent »', async ({
       page,
     }) => {
-      const documentTitles = documentsSection(page).getByRole('heading', { level: 3 });
-      const sort = page.getByRole('navigation', { name: 'Trier les résultats' });
+      const documentTitles = documentsSection(page).getByRole('heading', {
+        level: 3,
+      });
+      const sort = page.getByRole('navigation', {
+        name: 'Trier les résultats',
+      });
 
       await page.goto('/mon-espace/recherche/?q=fichezorg');
       await expect(sort.getByRole('link', { name: 'Pertinence' })).toHaveAttribute(
@@ -178,6 +182,25 @@ test.describe('Mon espace search (AIF-440)', () => {
       await sort.getByRole('link', { name: 'Plus récent' }).click();
       await expect(page).toHaveURL(/[?&]tri=recent/);
       await expect(documentTitles.first()).toHaveText(/^\s*Fiche fichezorg 12/);
+    });
+
+    test('puts first the title holding the word, singular or plural, and shows where a page holds it', async ({
+      page,
+    }) => {
+      const pageTitles = pagesSection(page).getByRole('heading', { level: 3 });
+
+      await page.goto('/mon-espace/recherche/?q=pertinzorgs');
+      await expect(pageTitles).toHaveText([
+        /Actualité contre la non-pertinzorg \(e2e pertinence\)/,
+        /Page récente \(e2e pertinence\)/,
+      ]);
+
+      const excerpt = pagesSection(page)
+        .getByRole('listitem')
+        .nth(1)
+        .locator('.aif-my-space-search-result__excerpt');
+      await expect(excerpt).toHaveText(/^… .*Nous luttons contre les pertinzorgs au quotidien\.$/);
+      await expect(excerpt.locator('mark')).toHaveText('pertinzorg');
     });
 
     test('the black bar magnifier opens and closes the search on mobile', async ({

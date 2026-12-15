@@ -147,7 +147,7 @@ get_header();
                                                 </p>
                                             <?php else : ?>
                                                 <?php if ($aif_item['excerpt'] !== '') : ?>
-                                                    <p class="aif-my-space-search-result__excerpt"><?php echo esc_html($aif_item['excerpt']); ?></p>
+                                                    <p class="aif-my-space-search-result__excerpt"><?php echo aif_my_space_search_highlight($aif_item['excerpt'], $aif_term); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped by aif_my_space_search_highlight().?></p>
                                                 <?php endif; ?>
                                                 <?php if ($aif_item['file']) : ?>
                                                     <p class="aif-my-space-search-result__file">
