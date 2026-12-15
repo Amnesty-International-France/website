@@ -200,7 +200,7 @@ test.describe('Mon espace search (AIF-440)', () => {
         .nth(1)
         .locator('.aif-my-space-search-result__excerpt');
       await expect(excerpt).toHaveText(/^… .*Nous luttons contre les pertinzorgs au quotidien\.$/);
-      await expect(excerpt.locator('mark')).toHaveText('pertinzorg');
+      await expect(excerpt.locator('mark')).toHaveText('pertinzorgs');
     });
 
     test('the black bar magnifier opens and closes the search on mobile', async ({
