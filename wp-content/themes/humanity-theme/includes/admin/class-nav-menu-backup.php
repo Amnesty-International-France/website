@@ -22,6 +22,8 @@ final class Nav_Menu_Backup
 
     public const RESTORE_ACTION = 'amnesty_restore_nav_menu';
 
+    private const LOCK = 'amnesty_nav_menu_restore_lock';
+
     private const MAX_BACKUPS = 10;
 
     private const RETENTION = 30 * DAY_IN_SECONDS;
@@ -79,7 +81,26 @@ final class Nav_Menu_Backup
 
         $items = [];
 
-        foreach ((array) wp_get_nav_menu_items($menu_id, [ 'update_post_term_cache' => false ]) as $item) {
+        // The saved items as they are: unlike wp_get_nav_menu_items(), no item is left out
+        // (outside wp-admin, the items whose page is in the trash) and no filter replaces them
+        // (the language selector).
+        $posts = get_posts([
+            'post_type'              => 'nav_menu_item',
+            'post_status'            => 'publish',
+            'numberposts'            => -1,
+            'orderby'                => 'menu_order',
+            'order'                  => 'ASC',
+            'update_post_term_cache' => false,
+            'tax_query'              => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+                [
+                    'taxonomy' => 'nav_menu',
+                    'field'    => 'term_taxonomy_id',
+                    'terms'    => $menu->term_taxonomy_id,
+                ],
+            ],
+        ]);
+
+        foreach (array_map('wp_setup_nav_menu_item', $posts) as $item) {
             $items[] = [
                 'id'          => (int) $item->ID,
                 'parent'      => (int) $item->menu_item_parent,
@@ -164,25 +185,39 @@ final class Nav_Menu_Backup
             wp_die(esc_html__('Vous n’avez pas l’autorisation de modifier les menus.', 'amnesty'), 403);
         }
 
+        // Two restorations at once (double click, second tab) would both read the copy
+        // before the first one removes it, and create the menu twice.
+        // The browser shows the response to the last click: back to the menus with a message,
+        // rather than an error page while the menu is being restored by the first click.
+        if (! self::lock()) {
+            self::redirect_unavailable();
+        }
+
         $backups = self::backups();
         $index   = array_search($key, array_column($backups, 'key'), true);
 
         if (false === $index) {
-            wp_die(esc_html__('Cette sauvegarde de menu n’existe plus.', 'amnesty'), 404);
+            self::unlock();
+            self::redirect_unavailable();
         }
 
-        $backup  = $backups[ $index ];
+        // The copy leaves the list before the menu is created, and goes back if it cannot be.
+        $backup = $backups[ $index ];
+        array_splice($backups, $index, 1);
+        update_option(self::OPTION, $backups, false);
+
         $menu_id = wp_create_nav_menu(self::available_name((string) $backup['name']));
 
         if (is_wp_error($menu_id)) {
+            update_option(self::OPTION, array_merge([ $backup ], self::backups()), false);
+            self::unlock();
             wp_die(esc_html($menu_id->get_error_message()));
         }
 
+        self::unlock();
+
         self::restore_items($menu_id, $backup['items']);
         $occupied = self::restore_locations($menu_id, $backup['locations']);
-
-        array_splice($backups, $index, 1);
-        update_option(self::OPTION, $backups, false);
 
         wp_safe_redirect(add_query_arg(
             [
@@ -193,6 +228,41 @@ final class Nav_Menu_Backup
             ],
             admin_url('nav-menus.php')
         ));
+        exit;
+    }
+
+    /**
+     * Take the restoration lock: add_option() only creates an option that does not exist yet,
+     * so only one request can get it. A lock left by a request that failed expires after a minute.
+     */
+    private static function lock(): bool
+    {
+        if (add_option(self::LOCK, time(), '', false)) {
+            return true;
+        }
+
+        if ((int) get_option(self::LOCK) > time() - MINUTE_IN_SECONDS) {
+            return false;
+        }
+
+        delete_option(self::LOCK);
+
+        return add_option(self::LOCK, time(), '', false);
+    }
+
+    private static function unlock(): void
+    {
+        delete_option(self::LOCK);
+    }
+
+    /**
+     * Back to the menus: the copy is being restored by another request, or has been.
+     *
+     * @return never
+     */
+    private static function redirect_unavailable(): void
+    {
+        wp_safe_redirect(add_query_arg('amnesty-menu-unavailable', 1, admin_url('nav-menus.php')));
         exit;
     }
 
@@ -254,8 +324,13 @@ final class Nav_Menu_Backup
             }
 
             if (count($remaining) === count($items)) {
-                // Orphans (their parent was not in the copy): restore them at the first level.
-                foreach ($remaining as $key => $item) {
+                // Orphans (their parent is not in the copy) go to the first level, their children
+                // stay under them.
+                $ids     = array_column($remaining, 'id');
+                $orphans = array_filter($remaining, static fn ($item) => ! in_array($item['parent'], $ids, true));
+
+                // A cycle leaves no orphan: restore all the remaining items at the first level.
+                foreach (array_keys($orphans ?: $remaining) as $key) {
                     $remaining[ $key ]['parent'] = 0;
                 }
             }
@@ -304,6 +379,11 @@ final class Nav_Menu_Backup
         $registered = get_registered_nav_menus();
 
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+        if (! empty($_GET['amnesty-menu-unavailable'])) {
+            echo '<div class="notice notice-warning is-dismissible"><p>' . esc_html__('Ce menu est en cours de restauration ou a déjà été restauré : vérifiez la liste des menus.', 'amnesty') . '</p></div>';
+        }
+
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended
         if (! empty($_GET['amnesty-menu-restored'])) {
             echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__('Le menu a été restauré.', 'amnesty') . '</p>';
 
@@ -334,7 +414,7 @@ final class Nav_Menu_Backup
             esc_html(_n('%d menu supprimé récemment peut être restauré', '%d menus supprimés récemment peuvent être restaurés', count($backups), 'amnesty')),
             count($backups)
         );
-        echo '</summary><p>' . esc_html__('Les menus supprimés sont conservés 30 jours.', 'amnesty') . '</p><ul>';
+        echo '</summary><p>' . esc_html__('Les menus supprimés sont conservés 30 jours, dans la limite des 10 derniers.', 'amnesty') . '</p><ul>';
 
         foreach ($backups as $backup) {
             $user      = get_userdata((int) $backup['deleted_by']);
