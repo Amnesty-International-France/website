@@ -349,15 +349,28 @@ if (!function_exists('aif_my_space_search_orderby')) {
      * content protected by a password counts. The "recent" and "ancien"
      * orders keep the date order alone.
      *
+     * The date of a page is its last update, as the results show it
+     * (aif_my_space_search_date()).
+     *
      * @param WP_Query $query
      */
     function aif_my_space_search_orderby(string $orderby, object $query): string
     {
         global $wpdb;
 
-        if (!in_array($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR), ['contents', 'documents'], true)
-            || aif_my_space_search_sort($query->get('aif_my_space_search_sort')) !== 'pertinence'
-        ) {
+        if (!in_array($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR), ['contents', 'documents'], true)) {
+            return $orderby;
+        }
+
+        if ($query->get(AIF_MY_SPACE_SEARCH_QUERY_VAR) === 'contents') {
+            $orderby = str_replace(
+                "{$wpdb->posts}.post_date",
+                "(CASE WHEN {$wpdb->posts}.post_type = 'page' THEN {$wpdb->posts}.post_modified ELSE {$wpdb->posts}.post_date END)",
+                $orderby
+            );
+        }
+
+        if (aif_my_space_search_sort($query->get('aif_my_space_search_sort')) !== 'pertinence') {
             return $orderby;
         }
 
@@ -651,22 +664,25 @@ if (!function_exists('aif_my_space_search_file')) {
 
 if (!function_exists('aif_my_space_search_date')) {
     /**
-     * Publication date of a result, as the public search shows it. None for a
-     * page: the sections of Mon espace are fixed pages, their date means
-     * nothing to a member.
+     * Date of a result, so that every result shows one: the publication date,
+     * as the public search shows it, or the date of the last update for a
+     * page. The sections of Mon espace are fixed pages: their publication
+     * date means nothing to a member, their last update does.
      *
-     * @return array{iso:string,label:string}|null
+     * @return array{iso:string,label:string,updated:bool}|null
      */
     function aif_my_space_search_date(object $post): ?array
     {
-        $date = (string) ($post->post_date ?? '');
-        if ($post->post_type === 'page' || $date === '' || str_starts_with($date, '0000-00-00')) {
+        $updated = $post->post_type === 'page';
+        $date    = (string) ($updated ? ($post->post_modified ?? '') : ($post->post_date ?? ''));
+        if ($date === '' || str_starts_with($date, '0000-00-00')) {
             return null;
         }
 
         return [
-            'iso'   => (string) mysql2date('Y-m-d', $date),
-            'label' => (string) mysql2date('j F Y', $date),
+            'iso'     => (string) mysql2date('Y-m-d', $date),
+            'label'   => (string) mysql2date('j F Y', $date),
+            'updated' => $updated,
         ];
     }
 }
