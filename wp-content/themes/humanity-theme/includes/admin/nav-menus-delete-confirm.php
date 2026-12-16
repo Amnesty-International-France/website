@@ -71,11 +71,11 @@ function amnesty_nav_menus_delete_confirm(string $hook): void
             'i18n'      => [
                 /* translators: [admin] %s: menu name */
                 'menuTitle'       => __('Supprimer le menu « %s » ?', 'amnesty'),
-                'menuWarning'     => __('Le menu entier et tous ses éléments seront supprimés définitivement. Cette action est irréversible.', 'amnesty'),
+                'menuWarning'     => __('Le menu entier et tous ses éléments seront supprimés, et il disparaîtra immédiatement du site. Il pourra être restauré depuis cet écran pendant 30 jours.', 'amnesty'),
                 'menuLocations'   => __('Ce menu est affiché sur le site à ces emplacements, qui seront vides :', 'amnesty'),
                 /* translators: [admin] %s: menu name */
                 'menuTypeName'    => __('Pour confirmer, saisissez le nom du menu : %s', 'amnesty'),
-                'menuSubmit'      => __('Supprimer définitivement le menu', 'amnesty'),
+                'menuSubmit'      => __('Supprimer le menu', 'amnesty'),
                 'cancel'          => __('Annuler', 'amnesty'),
                 /* translators: [admin] %s: menu item title */
                 'itemConfirm'     => __('Retirer l’élément « %s » du menu ?', 'amnesty'),
