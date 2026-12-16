@@ -55,6 +55,12 @@ function amnesty_nav_menus_delete_confirm(string $hook): void
         . '.amnesty-menu-delete-actions{display:flex;justify-content:flex-end;gap:8px;margin-bottom:0}'
         . '.amnesty-menu-delete-submit.button-primary{background:#b32d2e;border-color:#b32d2e}'
         . '.amnesty-menu-delete-submit.button-primary:hover,.amnesty-menu-delete-submit.button-primary:focus{background:#8a2424;border-color:#8a2424}'
+        // Keep "Delete Menu" away from "Save Menu", at the other end of the footer.
+        . '.nav-menus-php #nav-menu-footer .delete-action{margin-left:auto;margin-right:0}'
+        . '.nav-menus-php #nav-menu-footer .menu-delete{display:inline-flex;align-items:center;gap:2px}'
+        . '.nav-menus-php #nav-menu-footer .menu-delete::before{content:"\f182";font:normal 18px/1 dashicons}'
+        . '.amnesty-menu-backups summary{padding:8px 0;cursor:pointer;font-weight:600}'
+        . '.amnesty-menu-backups li .button{margin-left:6px;vertical-align:middle}'
     );
 
     wp_localize_script(
