@@ -12,7 +12,8 @@
   }
 
   const { i18n } = settings;
-  const formatMessage = (format, value) => format.replace(/%[sd]/, value);
+  // A function, so that "$$" or "$&" in a menu or item name are not read as replacement patterns.
+  const formatMessage = (format, value) => format.replace(/%[sd]/, () => String(value));
 
   const stop = (event) => {
     event.preventDefault();
