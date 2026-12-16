@@ -61,6 +61,23 @@ if ($is_promo_context) {
 		<?php
         echo do_blocks('<!-- wp:amnesty-core/button {"label":"Abonnez-vous pour 3€/mois","size":"medium","icon":"arrow-right","linkType":"external","externalUrl":"https://soutenir.amnesty.fr/b?cid=365&lang=fr_FR&reserved_originecode=null","alignment":"center"} /-->');
 
+// AIF-493 : lien vers les articles La Chronique, uniquement sur la page La Chronique (pas sur les numéros).
+if ($is_promo_context && function_exists('amnesty_get_chronicle_articles_url')) {
+    echo render_block([
+        'blockName' => 'amnesty-core/button',
+        'attrs'     => [
+            'label'       => 'Voir les articles',
+            'size'        => 'small',
+            'icon'        => 'arrow-right',
+            'style'       => 'bg-white outline-black',
+            'linkType'    => 'internal',
+            'alignment'   => 'center',
+            'internalUrl' => amnesty_get_chronicle_articles_url(),
+            'targetBlank' => false,
+        ],
+    ]);
+}
+
 $archive_button_attrs = [
     'label'       => 'Voir les anciens numéros',
     'size'        => 'small',
