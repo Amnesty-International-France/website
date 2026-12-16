@@ -86,3 +86,19 @@
     }
   }
 }
+
+.page-register-activist {
+  // Au-dessus du formulaire sticky (z-index 10), sous l'en-tête (1200).
+  .cta-mobile {
+    z-index: 11;
+  }
+
+  // Le bouton fixé fait défiler jusqu'au formulaire : sans marge, le haut de l'aside
+  // (étiquette « Envie d'agir ? ») passe sous l'en-tête sticky de 64 px.
+  // Au-delà de $container-lg, html a déjà un scroll-padding-top et le bouton est masqué.
+  .page-register-activist-aside {
+    @media (max-width: $container-lg) {
+      scroll-margin-top: 64px;
+    }
+  }
+}

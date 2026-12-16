@@ -55,7 +55,7 @@ import clhFinalScreen from './modules/clh-final-screen';
 import BackToTop from './modules/back-to-top';
 import urgentRegister from './modules/Form/urgent-register-form';
 import { emptyInputNewsletterLead, handleNewsletterSubmission } from './modules/newsletter';
-import GoPetitionsForm from './modules/Form/go-petition-form';
+import GoPetitionsForm, { GoScrollTarget } from './modules/Form/go-petition-form';
 import { closeAlertBanner } from './modules/alert-banner';
 import exitPopin from './modules/exit-popin';
 import cookieBanner from './modules/cookie-banner';
@@ -121,6 +121,7 @@ const App = () => {
   emptyInputNewsletterLead();
   handleNewsletterSubmission();
   GoPetitionsForm();
+  GoScrollTarget();
   closeAlertBanner();
   exitPopin();
   cookieBanner();
