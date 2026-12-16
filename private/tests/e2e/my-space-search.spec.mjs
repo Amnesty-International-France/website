@@ -83,6 +83,14 @@ test.describe('Mon espace search (AIF-440)', () => {
         await expect(pagesSection(page).getByRole('link', { name: title })).toBeVisible();
       }
       await expect(page.getByText('Pétition zorglub terminée (e2e recherche)')).toHaveCount(0);
+      // Every result has a date: a page shows its last update.
+      await expect(
+        pagesSection(page)
+          .getByRole('listitem')
+          .filter({ hasText: 'Page éditoriale (e2e recherche)' })
+          .locator('.aif-my-space-search-result__date'),
+      ).toHaveText(/Mis à jour le\s+\d{1,2} \S+ \d{4}/);
+      await expect(pagesSection(page).getByRole('listitem').locator('time')).toHaveCount(3);
       // CA-440-02.
       await expect(
         documentsSection(page).getByRole('link', {

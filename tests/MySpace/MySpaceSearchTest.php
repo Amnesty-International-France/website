@@ -138,11 +138,12 @@ final class MySpaceSearchTest extends TestCase
     private function post(string $post_type, array $props = []): object
     {
         return (object) ($props + [
-            'ID'           => self::DOCUMENT_ID,
-            'post_type'    => $post_type,
-            'post_name'    => 'mon-contenu',
-            'post_excerpt' => '',
-            'post_date'    => '2026-11-05 10:00:00',
+            'ID'            => self::DOCUMENT_ID,
+            'post_type'     => $post_type,
+            'post_name'     => 'mon-contenu',
+            'post_excerpt'  => '',
+            'post_date'     => '2026-11-05 10:00:00',
+            'post_modified' => '2026-12-01 09:00:00',
         ]);
     }
 
@@ -210,7 +211,7 @@ final class MySpaceSearchTest extends TestCase
         self::assertSame(
             $words
             . " + (wp_posts.post_password = '') * LEAST(2, (CHAR_LENGTH(wp_posts.post_content) - CHAR_LENGTH(REGEXP_REPLACE(LOWER(wp_posts.post_content), {$regex}, ''))) / 14)"
-            . ') DESC, wp_posts.post_date DESC',
+            . ") DESC, (CASE WHEN wp_posts.post_type = 'page' THEN wp_posts.post_modified ELSE wp_posts.post_date END) DESC",
             aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
                 'aif_my_space_search'      => 'contents',
                 'aif_my_space_search_term' => ' Discriminations ',
@@ -351,6 +352,18 @@ final class MySpaceSearchTest extends TestCase
         ]));
 
         self::assertStringStartsWith("((wp_posts.post_title LIKE '%vie militante%') * 20", $orderby);
+    }
+
+    public function testPagesAreOrderedByTheirLastUpdate(): void
+    {
+        self::assertSame(
+            "(CASE WHEN wp_posts.post_type = 'page' THEN wp_posts.post_modified ELSE wp_posts.post_date END) DESC",
+            aif_my_space_search_orderby('wp_posts.post_date DESC', $this->query([
+                'aif_my_space_search'      => 'contents',
+                'aif_my_space_search_term' => 'climat',
+                'aif_my_space_search_sort' => 'recent',
+            ]))
+        );
     }
 
     public function testDateOrdersKeepTheDateAlone(): void
@@ -516,11 +529,11 @@ final class MySpaceSearchTest extends TestCase
         self::assertSame('member', $result['access_level']);
     }
 
-    public function testResultShowsItsPublicationDateButAPage(): void
+    public function testResultShowsItsPublicationDateOrTheLastUpdateOfAPage(): void
     {
-        self::assertSame(['iso' => '2026-11-05', 'label' => '5 November 2026'], aif_my_space_search_result($this->post('training'))['date']);
+        self::assertSame(['iso' => '2026-11-05', 'label' => '5 November 2026', 'updated' => false], aif_my_space_search_result($this->post('training'))['date']);
         self::assertSame('2026-11-05', aif_my_space_search_result($this->post('document'))['date']['iso']);
-        self::assertNull(aif_my_space_search_result($this->post('page'))['date']);
+        self::assertSame(['iso' => '2026-12-01', 'label' => '1 December 2026', 'updated' => true], aif_my_space_search_result($this->post('page'))['date']);
         self::assertNull(aif_my_space_search_date($this->post('petition', ['post_date' => '0000-00-00 00:00:00'])));
     }
 

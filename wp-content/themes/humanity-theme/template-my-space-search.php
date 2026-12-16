@@ -134,7 +134,11 @@ get_header();
                                             <?php endif; ?>
                                             <?php if ($aif_item['date'] && !$aif_locked) : ?>
                                                 <p class="aif-my-space-search-result__date">
-                                                    <span class="screen-reader-text">Publié le</span>
+                                                    <?php if ($aif_item['date']['updated']) : ?>
+                                                        Mis à jour le
+                                                    <?php else : ?>
+                                                        <span class="screen-reader-text">Publié le</span>
+                                                    <?php endif; ?>
                                                     <time datetime="<?php echo esc_attr($aif_item['date']['iso']); ?>"><?php echo esc_html($aif_item['date']['label']); ?></time>
                                                 </p>
                                             <?php endif; ?>
