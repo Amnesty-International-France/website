@@ -56,26 +56,33 @@ if (!function_exists('amnesty_clh_percentage')) {
     }
 }
 
-if (!function_exists('amnesty_get_clh_petition_end_timestamp')) {
+if (!function_exists('amnesty_get_clh_petition_closing_timestamp')) {
     /**
-     * End date of a petition, from its ACF field "date_de_fin" (returned as d.m.Y), to
-     * order petitions by end date.
+     * When a petition closes: midnight at the end of its end date, the ACF field
+     * "date_de_fin", in the site timezone. Used to order petitions by end date and to close
+     * them. ACF returns the date as d.m.Y, or as stored (Ymd) for a post without the field
+     * reference, such as an imported one. Y-m-d is also read, as strtotime() did.
      *
      * @param int $petition_id the petition ID
      *
-     * @return int|null Unix timestamp of the start of that day, in PHP's default timezone;
-     *                  null when the date is empty or invalid (e.g. 31.02.2026)
+     * @return int|null Unix timestamp of 00:00 the day after the end date, in the site
+     *                  timezone; null when the date is empty or invalid (e.g. 31.02.2026)
      */
-    function amnesty_get_clh_petition_end_timestamp(int $petition_id): ?int
+    function amnesty_get_clh_petition_closing_timestamp(int $petition_id): ?int
     {
-        $end_date = DateTimeImmutable::createFromFormat('!d.m.Y', (string) get_field('date_de_fin', $petition_id));
+        $value = (string) get_field('date_de_fin', $petition_id);
 
-        // createFromFormat() rolls an impossible day over to the next month, with a warning.
-        if ($end_date === false || (DateTimeImmutable::getLastErrors()['warning_count'] ?? 0) > 0) {
-            return null;
+        foreach (['!d.m.Y', '!Ymd', '!Y-m-d'] as $format) {
+            $end_date = DateTimeImmutable::createFromFormat($format, $value, wp_timezone());
+
+            // createFromFormat() rolls an impossible day over to the next month, with a warning.
+            if ($end_date !== false && (DateTimeImmutable::getLastErrors()['warning_count'] ?? 0) === 0) {
+                // In the site timezone, so a day of 23 or 25 hours ends at midnight too.
+                return $end_date->modify('+1 day')->getTimestamp();
+            }
         }
 
-        return $end_date->getTimestamp();
+        return null;
     }
 }
 
@@ -215,16 +222,16 @@ if (!function_exists('amnesty_get_clh_grid_petitions')) {
     function amnesty_get_clh_grid_petitions(): array
     {
         $petitions = amnesty_get_clh_campaign_petitions();
-        $now = time();
+        $now = current_datetime()->getTimestamp();
         $sort_keys = array_map(
             static function ($petition) use ($now): array {
-                $end = amnesty_get_clh_petition_end_timestamp((int) $petition->ID);
+                $closing = amnesty_get_clh_petition_closing_timestamp((int) $petition->ID);
 
                 return match (true) {
-                    $end === null => [2, 0],
-                    // Closed as in amnesty_is_petition_not_expired(): the end date is past.
-                    $end <= $now => [1, -$end],
-                    default => [0, $end],
+                    $closing === null => [2, 0],
+                    // Closed as in amnesty_is_petition_not_expired(): the end date is over.
+                    $closing <= $now => [1, -$closing],
+                    default => [0, $closing],
                 };
             },
             $petitions,

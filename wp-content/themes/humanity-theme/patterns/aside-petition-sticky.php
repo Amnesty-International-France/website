@@ -20,7 +20,6 @@ if ($type === 'action-soutien') {
     $recipient = get_field('destinataire');
 }
 
-$current_date = date('Y-m-d');
 $end_date = get_field('date_de_fin');
 $post_id = get_the_ID();
 
@@ -45,7 +44,7 @@ $is_campaign_clh = get_field('clh_petition', $post_id) && amnesty_is_clh_petitio
 					<div class="border"></div>
 				</div>
 			<?php endif; ?>
-			<?php if (isset($end_date) && (strtotime($end_date) >= strtotime($current_date))) : ?>
+			<?php if (! empty($end_date) && amnesty_is_petition_not_expired($post_id)) : ?>
 				<form class="signature-petition-form" method="post" action="">
 					<input type="hidden" name="petition_id" value="<?php echo esc_attr($post_id); ?>">
 					<?php echo aif_turnstile_widget(switchable: true, interaction_only: true); ?>

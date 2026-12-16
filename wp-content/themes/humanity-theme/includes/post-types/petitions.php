@@ -927,12 +927,15 @@ function amnesty_keep_clh_origin_code_from_tunnel_url(): void
 }
 add_action('template_redirect', 'amnesty_keep_clh_origin_code_from_tunnel_url', 5);
 
+/**
+ * A petition accepts signatures until the end of its end date, midnight in the site
+ * timezone. One without a valid end date stays open.
+ */
 function amnesty_is_petition_not_expired($petition_id): bool
 {
-    $end_date = get_field('date_de_fin', $petition_id);
-    $end_date_timestamp = !empty($end_date) ? strtotime($end_date) : false;
+    $closing_timestamp = amnesty_get_clh_petition_closing_timestamp((int) $petition_id);
 
-    return $end_date_timestamp === false || $end_date_timestamp > time();
+    return $closing_timestamp === null || $closing_timestamp > current_datetime()->getTimestamp();
 }
 
 /**
@@ -1092,7 +1095,7 @@ function filter_petition_archive(WP_Query $query)
         'relation' => 'AND',
         [
             'key' => 'date_de_fin',
-            'value' => date('Y-m-d'),
+            'value' => current_time('Y-m-d'),
             'compare' => '>=',
             'type' => 'DATE',
         ],
