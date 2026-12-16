@@ -151,13 +151,13 @@ class Taxonomy_Document_Democratic_Types extends Taxonomy
     {
         $default_labels = [
             /* translators: [admin] */
-            'name'                  => _x('Types de documents démocratique', 'taxonomy general name', 'amnesty'),
+            'name'                  => _x('Types de documents démocratiques', 'taxonomy general name', 'amnesty'),
             /* translators: [admin] */
             'singular_name'         => _x('Type de document démocratique', 'taxonomy singular name', 'amnesty'),
             /* translators: [admin] */
-            'search_items'          => __('Rechercher des types démocratique', 'amnesty'),
+            'search_items'          => __('Rechercher des types démocratiques', 'amnesty'),
             /* translators: [admin] */
-            'all_items'             => __('Tous les types démocratique', 'amnesty'),
+            'all_items'             => __('Tous les types démocratiques', 'amnesty'),
             /* translators: [admin] */
             'parent_item'           => __('Type démocratique parent', 'amnesty'),
             /* translators: [admin] */
@@ -175,20 +175,20 @@ class Taxonomy_Document_Democratic_Types extends Taxonomy
             /* translators: [admin] */
             'add_or_remove_items'   => __('Ajouter ou enlever un type démocratique', 'amnesty'),
             /* translators: [admin] */
-            'choose_from_most_used' => __('Choisir parmi les types démocratique les plus fréquentes', 'amnesty'),
+            'choose_from_most_used' => __('Choisir parmi les types démocratiques les plus fréquents', 'amnesty'),
             /* translators: [admin] */
             'not_found'             => __('Aucun type démocratique trouvé.', 'amnesty'),
             /* translators: [admin] */
             'no_terms'              => __('Aucun type démocratique', 'amnesty'),
             /* translators: [admin] */
-            'items_list_navigation' => __('Navigation dans la liste des types démocratique', 'amnesty'),
+            'items_list_navigation' => __('Navigation dans la liste des types démocratiques', 'amnesty'),
             /* translators: [admin] */
-            'items_list'            => __('Liste des types démocratique', 'amnesty'),
+            'items_list'            => __('Liste des types démocratiques', 'amnesty'),
             /* translators: [admin] Tab heading when selecting from the most used terms. */
             'most_used'             => _x('Most Used', 'Types', 'amnesty'),
             /* translators: [admin] */
-            'back_to_items'         => __('&larr; Retour vers les types démocratique', 'amnesty'),
-            'menu_name' 			=> __('Types démocratique', 'amnesty'),
+            'back_to_items'         => __('&larr; Retour vers les types démocratiques', 'amnesty'),
+            'menu_name' 			=> __('Types démocratiques', 'amnesty'),
             'my_space_filter_label' => __('Catégories', 'amnesty'),
         ];
 

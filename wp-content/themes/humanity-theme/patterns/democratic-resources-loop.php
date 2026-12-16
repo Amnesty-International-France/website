@@ -81,7 +81,7 @@ $query = new WP_Query($args);
 	<?php endwhile; ?>
 <?php else : ?>
 	<div class="wp-block-query-no-results">
-		<p>Aucune ressources trouvées.</p>
+		<p>Aucune ressource trouvée.</p>
 	</div>
 <?php endif; ?>
 <?php

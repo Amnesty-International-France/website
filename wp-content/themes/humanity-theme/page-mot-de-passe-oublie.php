@@ -25,7 +25,7 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST') 
             send_reset_password_email($user->user_email, $url);
         }
 
-        $success_title = 'Votre demande à bien été prise en compte';
+        $success_title = 'Votre demande a bien été prise en compte';
         $success_message = 'Si votre adresse est reconnue vous allez recevoir un email pour pouvoir réinitialiser votre mot de passe';
         $display_form = false;
     }

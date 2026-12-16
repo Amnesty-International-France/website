@@ -176,7 +176,7 @@ class Taxonomy_Document_Types extends Taxonomy
             /* translators: [admin] */
             'add_or_remove_items'   => __('Ajouter ou enlever un type', 'amnesty'),
             /* translators: [admin] */
-            'choose_from_most_used' => __('Choisir parmi les types les plus fréquentes', 'amnesty'),
+            'choose_from_most_used' => __('Choisir parmi les types les plus fréquents', 'amnesty'),
             /* translators: [admin] */
             'not_found'             => __('Aucun type trouvé.', 'amnesty'),
             /* translators: [admin] */

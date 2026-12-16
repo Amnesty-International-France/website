@@ -137,7 +137,7 @@ class Taxonomy_Keywords extends Taxonomy
             /* translators: [admin] */
             'search_items'          => __('Recherche par Mots clés', 'amnesty'),
             /* translators: [admin] */
-            'all_items'             => __('Tout les Mots clés', 'amnesty'),
+            'all_items'             => __('Tous les Mots clés', 'amnesty'),
             /* translators: [admin] */
             'parent_item'           => __('Mot clé parent', 'amnesty'),
             /* translators: [admin] */
@@ -159,7 +159,7 @@ class Taxonomy_Keywords extends Taxonomy
             /* translators: [admin] */
             'not_found'             => __('Aucun Mot clé trouvé.', 'amnesty'),
             /* translators: [admin] */
-            'no_terms'              => __('Aucun Mots clés', 'amnesty'),
+            'no_terms'              => __('Aucun mot clé', 'amnesty'),
             /* translators: [admin] */
             'items_list_navigation' => __('Navigation dans la liste des Mots clés', 'amnesty'),
             /* translators: [admin] */

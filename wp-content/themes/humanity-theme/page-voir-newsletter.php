@@ -105,7 +105,7 @@ $oswald_font_url = esc_url(get_template_directory_uri() . '/assets/fonts/oswald/
                 <tr>
                     <td align="center">
                         <div style="font-size:20px;height:20px;line-height:20px;mso-line-height-rule:exactly"></div>
-                        <img alt="L&#x27;Hebdo - Chaque vendredi, l&#x27;essentiel de l&#x27;acutalité des droits humains" src="https://prismic-io.s3.amazonaws.com/lesbonneschoses-vg498smaaleapicq%2F0544d35b-01ef-448c-9f2f-62dd4d8669af_amnesty-mailing-hebdo-header.jpg" width="518" height="81" style="display:block;outline:none;border:none;text-decoration:none"/>
+                        <img alt="L&#x27;Hebdo - Chaque vendredi, l&#x27;essentiel de l&#x27;actualité des droits humains" src="https://prismic-io.s3.amazonaws.com/lesbonneschoses-vg498smaaleapicq%2F0544d35b-01ef-448c-9f2f-62dd4d8669af_amnesty-mailing-hebdo-header.jpg" width="518" height="81" style="display:block;outline:none;border:none;text-decoration:none"/>
                     </td>
                 </tr>
                 <tr>
@@ -263,7 +263,7 @@ $oswald_font_url = esc_url(get_template_directory_uri() . '/assets/fonts/oswald/
                                     <table width="100%" style="padding:0 10px" cellPadding="0" cellSpacing="0" border="0" align="left" valign="top">
                                         <tbody>
                                         <tr>
-                                            <td width="170"><img alt="Logo Amnesty Internalional France" src="https://prismic-io.s3.amazonaws.com/lesbonneschoses-vg498smaaleapicq%2F7a711500-38f3-4d70-98a6-23e9aee71712_logo_blanc-noir.jpeg" width="151" style="display:block;outline:none;border:none;text-decoration:none"/></td>
+                                            <td width="170"><img alt="Logo Amnesty International France" src="https://prismic-io.s3.amazonaws.com/lesbonneschoses-vg498smaaleapicq%2F7a711500-38f3-4d70-98a6-23e9aee71712_logo_blanc-noir.jpeg" width="151" style="display:block;outline:none;border:none;text-decoration:none"/></td>
                                             <td vAlign="middle">
                                                 <table cellPadding="5" cellSpacing="0" border="0" align="left" valign="top">
                                                     <tbody>

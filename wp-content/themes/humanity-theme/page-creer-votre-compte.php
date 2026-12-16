@@ -134,7 +134,7 @@ if (!empty($error_no_access_to_donor_space)) {
 					<?php
             aif_include_partial('info-message', [
                 'id' => 'email-help-message',
-                'content' => 'Commencez par renseigner l’adresse e-mail utilisé lors de la réalisation de votre adhésion ou de votre don.']);
+                'content' => 'Commencez par renseigner l’adresse e-mail utilisée lors de la réalisation de votre adhésion ou de votre don.']);
 ?>
 				</div>
 				<button class="btn  aif-mt1w aif-button--full" type="submit" id="submit-btn">Créer mon compte
@@ -164,7 +164,7 @@ if (!empty($error_no_access_to_donor_space)) {
 		</section>
 
 		<section class="aif-mt2w aif-mb1w">
-			<h3> Vous avez déja un compte ? </h3>
+			<h3> Vous avez déjà un compte ? </h3>
 			<a href="<?php echo esc_url(get_permalink(get_page_by_path('connectez-vous'))) ?>"
 			   class="btn  btn--white aif-button--full ">Se connecter</a>
 		</section>

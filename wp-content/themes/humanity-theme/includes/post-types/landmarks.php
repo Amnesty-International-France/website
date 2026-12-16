@@ -17,7 +17,7 @@ function amnesty_register_landmarks_cpt()
                 'new_item'           => 'Nouveau Repère',
                 'view_item'          => 'Voir le Repère',
                 'search_items'       => 'Rechercher un Repère',
-                'not_found'          => 'Aucune Repère trouvé',
+                'not_found'          => 'Aucun repère trouvé',
                 'not_found_in_trash' => 'Aucun Repère dans la corbeille',
             ],
             'public'              => true,
