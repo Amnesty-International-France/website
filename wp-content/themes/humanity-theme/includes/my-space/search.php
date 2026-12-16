@@ -127,8 +127,9 @@ if (!function_exists('aif_my_space_search_query_args')) {
      * WP_Query arguments of a search group.
      *
      * Both groups are ordered by date, the most recent first unless the order
-     * is "ancien". With "pertinence", aif_my_space_search_orderby() orders them
-     * by its relevance score first.
+     * is "ancien": the date of a page is its last update
+     * (aif_my_space_search_orderby()). With "pertinence", it orders them by its
+     * relevance score first.
      *
      * @param string $group 'contents' or 'documents'
      *
@@ -730,7 +731,7 @@ if (!function_exists('aif_my_space_search_result')) {
      * @return array{
      *     id:int, title:string, url:string, badges:list<string>, location:list<string>,
      *     excerpt:string, file:array{type:string,size:string}|null,
-     *     date:array{iso:string,label:string}|null, image_id:int, access_level:string
+     *     date:array{iso:string,label:string,updated:bool}|null, image_id:int, access_level:string
      * }
      */
     function aif_my_space_search_result(object $post, string $term = ''): array
