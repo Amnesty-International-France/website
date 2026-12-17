@@ -1,6 +1,10 @@
 const enhanceJetpackFormPlaceholders = () => {
   document.addEventListener('DOMContentLoaded', () => {
-    const requiredInputs = document.querySelectorAll('input[required], textarea[required]');
+    // Search fields (e.g. the Mon espace search, AIF-440) are required only so
+    // that an empty search is not sent: no "required" mark for them.
+    const requiredInputs = document.querySelectorAll(
+      'input[required]:not([type="search"]), textarea[required]',
+    );
 
     requiredInputs.forEach((input) => {
       let newPlaceholder = input.placeholder;

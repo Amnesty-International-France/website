@@ -73,7 +73,7 @@ function aif_format_date($date)
 			        ], get_permalink(get_page_by_path('mon-espace/mes-dons/nous-contacter'))));
 
 					    aif_include_partial('info-message', [
-					        'content' => "Malheureusement votre demande n'a pas pu aboutir. <a class='aif-link--secondary' href='{$url}'>Contactez-nous pour en savoir plus. </a>."]);
+					        'content' => "Malheureusement votre demande n'a pas pu aboutir. <a class='aif-link--secondary' href='{$url}'>Contactez-nous pour en savoir plus</a>."]);
 					    ?>
 					<?php endif ?>
 				</div>

@@ -1,7 +1,10 @@
 import { expect, test } from './support/fixtures';
 
 test.describe('homepage', () => {
-  test('loads the static front page with its content', async ({ page, gotoWithoutCookieOverlay }) => {
+  test('loads the static front page with its content', async ({
+    page,
+    gotoWithoutCookieOverlay,
+  }) => {
     await gotoWithoutCookieOverlay('/');
 
     await expect(

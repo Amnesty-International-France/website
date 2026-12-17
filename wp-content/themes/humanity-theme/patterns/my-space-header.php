@@ -10,7 +10,7 @@
 ?>
 
 <div class="aif-donor-space-content-header">
-    <?php if (!is_page('mon-espace')) :?>
+    <?php if (!is_page('mon-espace') || (function_exists('aif_is_my_space_search_page') && aif_is_my_space_search_page())) :?>
         <div class="yoast-breadcrumb-wrapper">
             <?php
             if (function_exists('yoast_breadcrumb')) {
@@ -25,6 +25,9 @@
         </div>
     <?php endif;?>
 
+    <?php if (function_exists('aif_my_space_search_is_available') && aif_my_space_search_is_available()) : ?>
+        <?php get_template_part('partials/my-space/search-form', null, ['id' => 'aif-my-space-search-header', 'modifier' => 'header']); ?>
+    <?php else : ?>
     <div class='custom-button-block right'>
         <a href="/" target="_blank" rel="noopener noreferrer" class="custom-button">
             <div class='content bg-yellow medium'>
@@ -43,4 +46,5 @@
             </div>
         </a>
     </div>
+    <?php endif; ?>
 </div>

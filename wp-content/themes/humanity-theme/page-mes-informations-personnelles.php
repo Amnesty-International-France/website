@@ -152,7 +152,7 @@ aif_include_partial('info-message', [
     'content' => "Votre email sert d’identifiant pour votre compte Mon Espace. Pour le modifier, <a class='aif-link--secondary' href='{$url}'>contactez-nous </a>."]); ?>
 
 				<fieldset class="aif-flex aif-fieldset">
-					<legend class="aif-fieldset__legend">Civilité (obligatoire)<legend>
+					<legend class="aif-fieldset__legend">Civilité (obligatoire)</legend>
 					<div class="aif-radio-button-container">
 						<div class="aif-radio-button-container__button">
 							<input
@@ -176,7 +176,7 @@ aif_include_partial('info-message', [
 				</fieldset>
 
 				<label for="firstname">Prénom (obligatoire)</label>
-				<input placeholder="Prénom" autocomplete="gi<dven-name" name="FirstName" class="aif-input" required
+				<input placeholder="Prénom" autocomplete="given-name" name="FirstName" class="aif-input" required
 					aria-required="" id="firstname" read type="text"
 					value="<?php echo esc_attr($sf_user->FirstName); ?>" />
 				<label for="lastname">Nom (obligatoire)</label>
@@ -187,7 +187,7 @@ aif_include_partial('info-message', [
 				<input placeholder="N° et nom de la rue" autocomplete="street-address" name="Adresse_Ligne_4__c"
 					class="aif-input" required aria-required="" id="street-address" type="text"
 					value="<?php echo esc_attr($sf_user->Adresse_Ligne_4__c); ?>" />
-				<label for="address-level3">Complément adresse</label>
+				<label for="address-level3">Complément d’adresse</label>
 				<input placeholder="N° d'appartement, étage, bâtiment" autocomplete="address-level3"
 					name="Adresse_Ligne_3__c" class="aif-input" id="address-level3" type="text"
 					value="<?php echo esc_attr($sf_user->Adresse_Ligne_3__c); ?>" />
@@ -210,7 +210,7 @@ aif_include_partial('info-message', [
 						<?php if (isset($sf_user->Pays__c)) {
 						    echo esc_html($sf_user->Pays__c);
 						} else {
-						    echo 'Sélectionner votre Pays';
+						    echo 'Sélectionnez votre pays';
 						} ?>
 					</button>
 

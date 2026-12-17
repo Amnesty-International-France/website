@@ -299,7 +299,10 @@ describe('scrollToTunnelClhPetition', () => {
     document.body.innerHTML = '<input id="email"><div id="tunnel-clh-petition"></div>';
     scrollIntoView = vi.fn();
     document.getElementById('tunnel-clh-petition').scrollIntoView = scrollIntoView;
-    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true })));
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn(() => ({ matches: true })),
+    );
   });
 
   afterEach(() => {

@@ -102,20 +102,6 @@ final class HeroHomepageBlockTest extends TestCase
 
     private function installWordPressStubs(): void
     {
-        if (! function_exists('wp_timezone')) {
-            function wp_timezone(): DateTimeZone
-            {
-                return new DateTimeZone('Europe/Paris');
-            }
-        }
-
-        if (! function_exists('current_datetime')) {
-            function current_datetime(): DateTimeImmutable
-            {
-                return $GLOBALS['__phpunit_current_datetime'];
-            }
-        }
-
         if (! function_exists('esc_html')) {
             function esc_html(mixed $text): string
             {

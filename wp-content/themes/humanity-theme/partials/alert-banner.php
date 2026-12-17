@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+if (amnesty_alert_banner_is_hidden()) {
+    return;
+}
+
 $args = [
     'post_type' => 'alert-banner',
     'posts_per_page' => 1,

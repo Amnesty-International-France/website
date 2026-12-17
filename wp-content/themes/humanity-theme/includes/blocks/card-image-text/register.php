@@ -46,7 +46,7 @@ if (!function_exists('register_card_image_text_block')) {
                 ],
                 'category' => [
                     'type' => 'string',
-                    'default' => 'Categorie',
+                    'default' => 'Catégorie',
                 ],
                 'permalink' => [
                     'type' => 'string',

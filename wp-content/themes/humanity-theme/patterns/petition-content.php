@@ -54,15 +54,17 @@ if ($is_thank_you_page && is_singular('petition')) {
 } else {
     ?>
 	<!-- wp:group {"tagName":"div","className":"container petition-container has-gutter","layout":{"type":"constrained"}} -->
-	<div id="go-petitions" class="cta-mobile">
-		<div class="cta-mobile-left">
-			agir
+	<?php if (!empty($end_date) && amnesty_is_petition_not_expired($post_id)) : ?>
+		<div id="go-petitions" class="cta-mobile">
+			<div class="cta-mobile-left">
+				agir
+			</div>
+			<div class="cta-mobile-right">
+				<?php echo file_get_contents(get_template_directory() . '/assets/images/icon-plume.svg'); /* phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG local du thème */ ?>
+				signer la pétition
+			</div>
 		</div>
-		<div class="cta-mobile-right">
-			<?php echo file_get_contents(get_template_directory() . '/assets/images/icon-plume.svg'); ?>
-			signer la pétition
-		</div>
-	</div>
+	<?php endif; ?>
 
 	<div class="wp-block-group container petition-container has-gutter">
 		<div class="petition-layout">

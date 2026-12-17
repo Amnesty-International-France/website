@@ -239,7 +239,7 @@ final class AccountEnumerationTest extends TestCase
         $known = $this->render('page-modifier-mon-mot-de-passe.php', ['user' => self::KNOWN, 'token' => 'bad'], $post);
         $unknown = $this->render('page-modifier-mon-mot-de-passe.php', ['user' => self::UNKNOWN, 'token' => 'bad'], $post);
 
-        self::assertStringContainsString('Les informations fournies sont erronnées', $known);
+        self::assertStringContainsString('Les informations fournies sont erronées', $known);
         self::assertSame($this->alerts($known), $this->alerts($unknown));
     }
 

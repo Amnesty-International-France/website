@@ -44,12 +44,12 @@ if (isset($_SERVER['REQUEST_METHOD']) && $_SERVER['REQUEST_METHOD'] === 'POST' &
                 }
             } else {
                 $error_title = 'Une erreur est survenue';
-                $error_message = 'Les informations fournies sont erronnées';
+                $error_message = 'Les informations fournies sont erronées';
             }
         } else {
             // Same answer as an invalid link for a known account.
             $error_title = 'Une erreur est survenue';
-            $error_message = 'Les informations fournies sont erronnées';
+            $error_message = 'Les informations fournies sont erronées';
         }
     }
 }

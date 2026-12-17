@@ -80,7 +80,9 @@
       text-align: center;
       text-transform: uppercase;
       white-space: nowrap;
-      transition: background-color 0.2s ease, border-bottom-color 0.2s ease;
+      transition:
+        background-color 0.2s ease,
+        border-bottom-color 0.2s ease;
       user-select: none;
 
       &:hover,

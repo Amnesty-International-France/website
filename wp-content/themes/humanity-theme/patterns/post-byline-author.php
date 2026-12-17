@@ -44,7 +44,7 @@ $author_url = sprintf(
 		<?php /* translators: [front] %s: prefix for a post's author attribution */ ?>
 		<?php echo wp_kses_post(sprintf(_x('By %s', "prefix for a post's author attribution", 'amnesty'), $author_url)); ?>
 	<?php if ($twitter_handle) : ?>
-		<a class="authorTwitter" rel="noopener noreferer" target="_blank" href="https://twitter.com/<?php echo esc_attr($twitter_handle); ?>"><?php echo esc_html($twitter_handle); ?></a>
+		<a class="authorTwitter" rel="noopener noreferrer" target="_blank" href="https://twitter.com/<?php echo esc_attr($twitter_handle); ?>"><?php echo esc_html($twitter_handle); ?></a>
 	<?php endif; ?>
 	</div>
 	<!-- /wp:group -->

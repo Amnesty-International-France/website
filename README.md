@@ -165,6 +165,20 @@ yarn build
 
 You may need to execute `corepack enable` before (use `sudo corepack enable` if you get an `EACCES` permission error).
 
+Before committing front-end code, fix lint and formatting errors from the repository root:
+
+```bash
+yarn --cwd private lint:fix
+```
+
+This command runs ESLint, Stylelint, then oxfmt. ESLint and Stylelint fix the errors they can, then
+oxfmt formats the code.
+Some ESLint and Stylelint errors have no automatic fix. The command then stops at that tool and lists
+them. Fix them by hand, then run the command again.
+
+CI only checks: the `frontend-checks` job of `ci.yml` runs `yarn lint`, which checks formatting with
+oxfmt, then runs ESLint and Stylelint, and fails on any error.
+
 ## CI/CD
 
 | branch     | GitHub environment | workflow             |

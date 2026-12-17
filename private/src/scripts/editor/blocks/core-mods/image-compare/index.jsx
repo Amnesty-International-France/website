@@ -57,42 +57,43 @@ addFilter('blocks.registerBlockType', 'amnesty-core/image-compare-attributes', (
   };
 });
 
-const withImageCompareMobileControls = createHigherOrderComponent(
-  (BlockEdit) => {
-    const ImageCompareMobileControls = (props) => {
-      if (props.name !== 'jetpack/image-compare') {
-        return <BlockEdit {...props} />;
-      }
+const withImageCompareMobileControls = createHigherOrderComponent((BlockEdit) => {
+  const ImageCompareMobileControls = (props) => {
+    if (props.name !== 'jetpack/image-compare') {
+      return <BlockEdit {...props} />;
+    }
 
-      const { attributes, setAttributes } = props;
-      const { imageBeforeMobile = {}, imageAfterMobile = {} } = attributes;
+    const { attributes, setAttributes } = props;
+    const { imageBeforeMobile = {}, imageAfterMobile = {} } = attributes;
 
-      return (
-        <Fragment>
-          <BlockEdit {...props} />
-          <InspectorControls>
-            <PanelBody title={__('Images mobiles', 'amnesty')} initialOpen={false}>
-              {renderMediaControl(
-                __('Image avant mobile', 'amnesty'),
-                'imageBeforeMobile',
-                imageBeforeMobile,
-                setAttributes,
-              )}
-              {renderMediaControl(
-                __('Image après mobile', 'amnesty'),
-                'imageAfterMobile',
-                imageAfterMobile,
-                setAttributes,
-              )}
-            </PanelBody>
-          </InspectorControls>
-        </Fragment>
-      );
-    };
+    return (
+      <Fragment>
+        <BlockEdit {...props} />
+        <InspectorControls>
+          <PanelBody title={__('Images mobiles', 'amnesty')} initialOpen={false}>
+            {renderMediaControl(
+              __('Image avant mobile', 'amnesty'),
+              'imageBeforeMobile',
+              imageBeforeMobile,
+              setAttributes,
+            )}
+            {renderMediaControl(
+              __('Image après mobile', 'amnesty'),
+              'imageAfterMobile',
+              imageAfterMobile,
+              setAttributes,
+            )}
+          </PanelBody>
+        </InspectorControls>
+      </Fragment>
+    );
+  };
 
-    return ImageCompareMobileControls;
-  },
-  'withImageCompareMobileControls',
+  return ImageCompareMobileControls;
+}, 'withImageCompareMobileControls');
+
+addFilter(
+  'editor.BlockEdit',
+  'amnesty-core/image-compare-mobile-controls',
+  withImageCompareMobileControls,
 );
-
-addFilter('editor.BlockEdit', 'amnesty-core/image-compare-mobile-controls', withImageCompareMobileControls);

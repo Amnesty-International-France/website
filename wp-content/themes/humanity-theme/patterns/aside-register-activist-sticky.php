@@ -11,7 +11,7 @@ declare(strict_types=1);
 
 ?>
 
-<aside class="page-register-activist-aside">
+<aside id="inscription-militant" class="page-register-activist-aside">
 	<!-- wp:amnesty-core/urgent-register-form
 		{
 			"input": ["email"],

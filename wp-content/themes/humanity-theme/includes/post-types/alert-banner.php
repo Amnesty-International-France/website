@@ -49,6 +49,39 @@ function amnesty_register_alert_banner_cpt(): void
 
 add_action('init', 'amnesty_register_alert_banner_cpt');
 
+/**
+ * Path of the Fondation page.
+ */
+const AMNESTY_FONDATION_PAGE_PATH = 'fondation-amnesty-international-france';
+
+/**
+ * Whether the alert banner is hidden on the current view.
+ *
+ * The alert banner is not shown on the Fondation page nor on its descendants,
+ * at any depth. When the Fondation page cannot be found, the banner shows everywhere.
+ */
+function amnesty_alert_banner_is_hidden(): bool
+{
+    if (! is_page()) {
+        return false;
+    }
+
+    $fondation_page = get_page_by_path(AMNESTY_FONDATION_PAGE_PATH);
+
+    if (! $fondation_page) {
+        return false;
+    }
+
+    $current_page_id = (int) get_queried_object_id();
+    $fondation_page_id = (int) $fondation_page->ID;
+
+    if ($current_page_id === $fondation_page_id) {
+        return true;
+    }
+
+    return in_array($fondation_page_id, get_post_ancestors($current_page_id), true);
+}
+
 add_action('acf/include_fields', function () {
     if (! function_exists('acf_add_local_field_group')) {
         return;

@@ -79,6 +79,8 @@ require_once realpath(__DIR__ . '/includes/admin/network/class-network-options.p
  */
 // region admin
 require_once realpath(__DIR__ . '/includes/admin/menu.php');
+require_once realpath(__DIR__ . '/includes/admin/nav-menus-delete-confirm.php');
+require_once realpath(__DIR__ . '/includes/admin/class-nav-menu-backup.php');
 require_once realpath(__DIR__ . '/includes/admin/options-helpers.php');
 require_once realpath(__DIR__ . '/includes/admin/cmb2-helpers.php');
 require_once realpath(__DIR__ . '/includes/admin/list-table-filters.php');
@@ -373,6 +375,7 @@ require_once realpath(__DIR__ . '/includes/jetpack/image-cdn.php');
 // region my-space
 require_once realpath(__DIR__ . '/includes/my-space/breadcrumb.php');
 require_once realpath(__DIR__ . '/includes/my-space/template.php');
+require_once realpath(__DIR__ . '/includes/my-space/search.php');
 // endregion my-space
 
 /**

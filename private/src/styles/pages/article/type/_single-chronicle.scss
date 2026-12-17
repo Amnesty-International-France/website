@@ -82,9 +82,15 @@
           }
         }
 
-        &:last-of-type {
+        &:not(:first-of-type) {
           .custom-button .content.small {
             padding: 0.3rem 1.2rem;
+            min-width: 13rem;
+            justify-content: flex-start;
+          }
+
+          + .custom-button-block {
+            padding-top: 0;
           }
         }
       }
