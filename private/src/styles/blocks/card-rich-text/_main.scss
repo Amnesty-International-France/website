@@ -111,6 +111,45 @@
         list-style: decimal;
       }
 
+      // Headings are limited to H3 and H4 (the card title is a <p>, H1 and H2 belong to the page).
+      // They take the theme.json fifth and sixth heading sizes to stay below the card title.
+      h3,
+      h4 {
+        max-width: none;
+        margin: 24px 0 12px;
+        padding: 0;
+        color: var(--wp--preset--color--black);
+
+        &:first-child {
+          margin-top: 0;
+        }
+
+        &:last-child {
+          margin-bottom: 0;
+        }
+      }
+
+      h3 {
+        font-family: var(--wp--custom--heading-fifth--font-family);
+        font-size: var(--wp--custom--heading-fifth--font-size);
+        font-weight: var(--wp--custom--heading-fifth--font-weight);
+        line-height: var(--wp--custom--heading-fifth--line-height);
+      }
+
+      h4 {
+        font-family: var(--wp--custom--heading-sixth--font-family);
+        font-size: var(--wp--custom--heading-sixth--font-size);
+        font-weight: var(--wp--custom--heading-sixth--font-weight);
+        line-height: var(--wp--custom--heading-sixth--line-height);
+      }
+
+      // Bouton block: keeps its own styles, only its spacing follows the text rhythm.
+      .custom-button-block {
+        max-width: none;
+        margin: 0;
+        padding: 12px 0;
+      }
+
       li {
         margin: 0 0 4px;
         line-height: inherit;
@@ -125,7 +164,8 @@
       }
 
       // Overrides the theme.json link styles (bigger, bold, condensed font) to keep the text rhythm.
-      a {
+      // The Bouton block link keeps its own styles.
+      a:not(.custom-button) {
         color: var(--wp--preset--color--black);
         font-family: inherit;
         font-size: inherit;

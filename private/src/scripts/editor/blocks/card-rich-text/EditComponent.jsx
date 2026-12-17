@@ -11,7 +11,14 @@ const {
 } = wp.blockEditor;
 const { PanelBody, TextControl, ToggleControl, Button, Placeholder } = wp.components;
 
-const ALLOWED_BLOCKS = ['core/paragraph', 'core/list', 'core/list-item'];
+// Headings are kept between H3 and H4 by heading-levels.jsx.
+const ALLOWED_BLOCKS = [
+  'core/paragraph',
+  'core/heading',
+  'core/list',
+  'core/list-item',
+  'amnesty-core/button',
+];
 const TEMPLATE = [['core/paragraph', { placeholder: __('Descriptif…', 'amnesty') }]];
 
 const ArrowIcon = () => (
