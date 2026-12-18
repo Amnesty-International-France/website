@@ -1,5 +1,6 @@
 import EditComponent from './EditComponent.jsx';
 import SaveComponent from './SaveComponent.jsx';
+import './heading-levels.jsx';
 
 const { registerBlockType } = wp.blocks;
 const { __ } = wp.i18n;

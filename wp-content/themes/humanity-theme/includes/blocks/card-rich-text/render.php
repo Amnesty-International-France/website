@@ -6,7 +6,7 @@ if (!function_exists('render_card_rich_text_block')) {
     /**
      * Render the "Card Rich Text" block
      *
-     * The description is made of inner blocks (paragraphs and lists), received in $content.
+     * The description is made of inner blocks (paragraphs, H3/H4 headings, lists and Bouton blocks), received in $content.
      *
      * @param array<string, mixed> $attributes Block attributes
      * @param string $content Inner blocks HTML

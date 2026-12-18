@@ -119,7 +119,8 @@
       > :first-child {
         margin-top: 24px;
 
-        .wp-block-heading {
+        // The card headings keep their own spacing between the card text blocks.
+        .wp-block-heading:not(.card-rich-text-block .wp-block-heading) {
           margin-top: 0;
         }
       }
