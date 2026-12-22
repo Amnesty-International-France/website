@@ -1,5 +1,6 @@
 .section-home {
   width: 100vw;
+  margin-left: calc(50% - 50vw);
 
   &.black {
     background-color: var(--wp--preset--color--black);
@@ -150,14 +151,10 @@
         top: 0;
 
         @media (min-width: $container-lg) {
-          width: 40vw;
+          width: calc(100% + max(0px, (100vw - #{$container-hg}) / 2));
           height: 100%;
           position: absolute;
           top: 0;
-        }
-
-        @media (min-width: $container-hg) {
-          width: 50vw;
         }
 
         .section-media-image {
