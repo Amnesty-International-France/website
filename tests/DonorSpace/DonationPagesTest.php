@@ -143,6 +143,30 @@ final class DonationPagesTest extends TestCase
         self::assertStringContainsString('a bien été prise en compte', $xpath->document->textContent);
     }
 
+    public function testPersonalInformationOnlySendsTheFieldsOfTheForm(): void
+    {
+        $this->postPersonalInformation([
+            '_wp_http_referer' => '/mon-espace/',
+            'Salutation' => 'MME',
+            'Ville__c' => 'Lyon',
+            'Pays__c' => 'France',
+            'HomePhone' => ['0100000000'],
+            'Email' => 'someone-else@example.test',
+            'Identifiant_contact__c' => '999999',
+            'Unknown_Field__c' => 'value',
+        ]);
+
+        $this->render('page-mes-informations-personnelles.php');
+
+        self::assertEquals([[
+            'Salutation' => 'MME',
+            'Ville__c' => 'Lyon',
+            'Pays__c' => 'France',
+            'Email' => 'donor@example.test',
+            'Identifiant_contact__c' => '123456',
+        ]], $GLOBALS['__phpunit_contact_patches']);
+    }
+
     public static function maximumLengths(): iterable
     {
         yield 'given by Salesforce' => [['max_length' => 38], 'Ce champ est trop long : 38 caractères maximum.'];

@@ -25,6 +25,7 @@ $requiredFields = [
 $text_fields = [
     'FirstName', 'LastName', 'Adresse_Ligne_4__c', 'Adresse_Ligne_3__c', 'Adresse_Ligne_5__c', 'Code_Postal__c', 'Ville__c', 'MobilePhone', 'HomePhone',
 ];
+$editable_fields = [...$text_fields, 'Salutation', 'Pays__c'];
 $field_errors = [];
 
 $countries = [
@@ -95,15 +96,20 @@ if (checkKeys($requiredFields, $_POST) && isset($_SERVER['REQUEST_METHOD']) && $
         wp_die('Erreur de sécurité : token CSRF invalide.');
     }
 
-    unset($_POST['personal_info_nonce'], $_POST['_wp_http_referer']);
     $disable_button = true;
 
     $partial_data = [
+        'Email' => $current_user->user_email,
         'Identifiant_contact__c' => $sf_user->Identifiant_contact__c,
     ];
 
     // WordPress ajoute des antislashs à $_POST : sans wp_unslash(), ils partent dans Salesforce et rallongent les valeurs.
-    $data  = array_merge(wp_unslash($_POST), $partial_data);
+    // Seuls les champs du formulaire sont envoyés.
+    $submitted_fields = array_filter(
+        array_intersect_key(wp_unslash($_POST), array_flip($editable_fields)),
+        'is_string'
+    );
+    $data  = array_merge($submitted_fields, $partial_data);
     $patch_result = patch_salesforce_user_data($data, $sf_user_ID);
 
     if (is_wp_error($patch_result)) {
@@ -120,7 +126,7 @@ if (checkKeys($requiredFields, $_POST) && isset($_SERVER['REQUEST_METHOD']) && $
         }
 
         // Rien n'a été enregistré : le formulaire garde la saisie.
-        foreach ([...$text_fields, 'Salutation', 'Pays__c'] as $field) {
+        foreach ($editable_fields as $field) {
             if (is_string($data[$field] ?? null)) {
                 $sf_user->$field = trim($data[$field]);
             }
