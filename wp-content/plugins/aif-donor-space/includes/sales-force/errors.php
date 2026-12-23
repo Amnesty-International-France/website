@@ -73,6 +73,7 @@ function aif_create_salesforce_missing_identifier_error($operation, $endpoint)
  *
  * Salesforce answers errors with [{"message": ..., "errorCode": ..., "fields": [...]}].
  * Messages are left out: they can repeat submitted values, such as an email.
+ * Only the maximum length ending a STRING_TOO_LONG message is kept.
  */
 function aif_get_salesforce_error_codes($body)
 {
@@ -89,16 +90,49 @@ function aif_get_salesforce_error_codes($body)
         }
 
         $fields = is_array($error['fields'] ?? null) ? $error['fields'] : [];
-        $codes[] = [
+        $code = [
             'error_code' => $error_code,
             'fields' => array_values(array_filter(
                 array_slice($fields, 0, 10),
                 static fn ($field) => is_string($field) && preg_match('/^[A-Za-z][A-Za-z0-9_.]{0,79}$/', $field)
             )),
         ];
+
+        $message = is_string($error['message'] ?? null) ? $error['message'] : '';
+        if ('STRING_TOO_LONG' === $error_code && preg_match('/\(max length=(\d{1,6})\)\s*$/', $message, $matches)) {
+            $code['max_length'] = (int) $matches[1];
+        }
+
+        $codes[] = $code;
     }
 
     return $codes;
+}
+
+/**
+ * Fields refused by Salesforce because their value is too long, with their
+ * maximum length (null when Salesforce does not give it). Empty when the
+ * request failed for any other reason too: shortening would not be enough.
+ *
+ * @return array<string, int|null>
+ */
+function aif_get_salesforce_too_long_fields($error)
+{
+    $error_data = $error->get_error_data();
+    $salesforce_errors = is_array($error_data) ? ($error_data['salesforce_errors'] ?? []) : [];
+
+    $fields = [];
+    foreach ($salesforce_errors as $salesforce_error) {
+        if ('STRING_TOO_LONG' !== $salesforce_error['error_code'] || [] === $salesforce_error['fields']) {
+            return [];
+        }
+
+        foreach ($salesforce_error['fields'] as $field) {
+            $fields[$field] = $salesforce_error['max_length'] ?? null;
+        }
+    }
+
+    return $fields;
 }
 
 function aif_get_salesforce_log_context($error)

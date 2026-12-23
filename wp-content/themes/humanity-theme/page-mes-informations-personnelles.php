@@ -21,6 +21,12 @@ $requiredFields = [
     'Salutation', 'LastName', 'Code_Postal__c', 'FirstName', 'Email', 'Adresse_Ligne_4__c', 'Ville__c', 'Pays__c', 'MobilePhone',
 ];
 
+// Champs texte du formulaire : Salesforce peut refuser une valeur trop longue.
+$text_fields = [
+    'FirstName', 'LastName', 'Adresse_Ligne_4__c', 'Adresse_Ligne_3__c', 'Adresse_Ligne_5__c', 'Code_Postal__c', 'Ville__c', 'MobilePhone', 'HomePhone',
+];
+$field_errors = [];
+
 $countries = [
     'Afghanistan', 'Afrique du Sud', 'Albanie', 'Algérie', 'Allemagne',
     'Andorre', 'Angola', 'Antigua-et-Barbuda', 'Arabie saoudite', 'Argentine',
@@ -96,16 +102,45 @@ if (checkKeys($requiredFields, $_POST) && isset($_SERVER['REQUEST_METHOD']) && $
         'Identifiant_contact__c' => $sf_user->Identifiant_contact__c,
     ];
 
-    $data  = array_merge($_POST, $partial_data);
+    // WordPress ajoute des antislashs à $_POST : sans wp_unslash(), ils partent dans Salesforce et rallongent les valeurs.
+    $data  = array_merge(wp_unslash($_POST), $partial_data);
     $patch_result = patch_salesforce_user_data($data, $sf_user_ID);
 
     if (is_wp_error($patch_result)) {
-        aif_salesforce_service_unavailable($patch_result);
-    }
+        $too_long_fields = aif_get_salesforce_too_long_fields($patch_result);
 
-    $sf_user = aif_require_salesforce_object(get_salesforce_user_data($sf_user_ID), 'contact', 'Id');
-    $action_succeed = true;
+        if ([] === $too_long_fields || [] !== array_diff(array_keys($too_long_fields), $text_fields)) {
+            aif_salesforce_service_unavailable($patch_result);
+        }
+
+        foreach ($too_long_fields as $field => $max_length) {
+            $field_errors[$field] = null === $max_length
+                ? 'Ce champ est trop long. Raccourcissez-le et réessayez.'
+                : sprintf('Ce champ est trop long : %d caractères maximum.', $max_length);
+        }
+
+        // Rien n'a été enregistré : le formulaire garde la saisie.
+        foreach ([...$text_fields, 'Salutation', 'Pays__c'] as $field) {
+            if (is_string($data[$field] ?? null)) {
+                $sf_user->$field = trim($data[$field]);
+            }
+        }
+    } else {
+        $sf_user = aif_require_salesforce_object(get_salesforce_user_data($sf_user_ID), 'contact', 'Id');
+        $action_succeed = true;
+    }
 }
+
+$print_field_error_attributes = static function (string $field) use ($field_errors): void {
+    if (isset($field_errors[$field])) {
+        echo ' aria-invalid="true" aria-describedby="' . esc_attr($field) . '-error"';
+    }
+};
+$print_field_error = static function (string $field) use ($field_errors): void {
+    if (isset($field_errors[$field])) {
+        aif_include_partial('info-message', ['id' => $field . '-error', 'content' => $field_errors[$field]]);
+    }
+};
 
 ?>
 
@@ -127,6 +162,13 @@ if (checkKeys($requiredFields, $_POST) && isset($_SERVER['REQUEST_METHOD']) && $
                     'content' => "Les changements seront effectifs d'ici quelques minutes"]);
 
             }
+
+if ([] !== $field_errors) {
+    aif_include_partial('alert', [
+        'state' => 'error',
+        'title' => "Vos modifications n'ont pas été enregistrées",
+        'content' => 'Un ou plusieurs champs sont trop longs. Corrigez les champs signalés ci-dessous, puis validez à nouveau.']);
+}
 ?>
 			<h2>Mes informations personnelles</h2>
 			<?php if ($has_valid_mandate) : ?>
@@ -176,32 +218,39 @@ aif_include_partial('info-message', [
 				</fieldset>
 
 				<label for="firstname">Prénom (obligatoire)</label>
-				<input placeholder="Prénom" autocomplete="given-name" name="FirstName" class="aif-input" required
+				<input placeholder="Prénom" autocomplete="given-name" name="FirstName" class="aif-input<?php echo isset($field_errors['FirstName']) ? ' aif-input-error' : ''; ?>" required
 					aria-required="" id="firstname" read type="text"
-					value="<?php echo esc_attr($sf_user->FirstName); ?>" />
+					value="<?php echo esc_attr($sf_user->FirstName); ?>"<?php $print_field_error_attributes('FirstName'); ?> />
+				<?php $print_field_error('FirstName'); ?>
 				<label for="lastname">Nom (obligatoire)</label>
-				<input placeholder="Nom" autocomplete="lastName" name="LastName" class="aif-input" required aria-required=""
+				<input placeholder="Nom" autocomplete="lastName" name="LastName" class="aif-input<?php echo isset($field_errors['LastName']) ? ' aif-input-error' : ''; ?>" required aria-required=""
 					id="lastname" read type="text"
-					value="<?php echo esc_attr($sf_user->LastName); ?>" />
+					value="<?php echo esc_attr($sf_user->LastName); ?>"<?php $print_field_error_attributes('LastName'); ?> />
+				<?php $print_field_error('LastName'); ?>
 				<label for="street-address">Adresse postale (obligatoire)</label>
 				<input placeholder="N° et nom de la rue" autocomplete="street-address" name="Adresse_Ligne_4__c"
-					class="aif-input" required aria-required="" id="street-address" type="text"
-					value="<?php echo esc_attr($sf_user->Adresse_Ligne_4__c); ?>" />
+					class="aif-input<?php echo isset($field_errors['Adresse_Ligne_4__c']) ? ' aif-input-error' : ''; ?>" required aria-required="" id="street-address" type="text"
+					value="<?php echo esc_attr($sf_user->Adresse_Ligne_4__c); ?>"<?php $print_field_error_attributes('Adresse_Ligne_4__c'); ?> />
+				<?php $print_field_error('Adresse_Ligne_4__c'); ?>
 				<label for="address-level3">Complément d’adresse</label>
 				<input placeholder="N° d'appartement, étage, bâtiment" autocomplete="address-level3"
-					name="Adresse_Ligne_3__c" class="aif-input" id="address-level3" type="text"
-					value="<?php echo esc_attr($sf_user->Adresse_Ligne_3__c); ?>" />
+					name="Adresse_Ligne_3__c" class="aif-input<?php echo isset($field_errors['Adresse_Ligne_3__c']) ? ' aif-input-error' : ''; ?>" id="address-level3" type="text"
+					value="<?php echo esc_attr($sf_user->Adresse_Ligne_3__c); ?>"<?php $print_field_error_attributes('Adresse_Ligne_3__c'); ?> />
+				<?php $print_field_error('Adresse_Ligne_3__c'); ?>
 
 				<label for="address-level5">Lieu dit</label>
-				<input autocomplete="address-level5" name="Adresse_Ligne_5__c" class="aif-input" id="address-level5"
+				<input autocomplete="address-level5" name="Adresse_Ligne_5__c" class="aif-input<?php echo isset($field_errors['Adresse_Ligne_5__c']) ? ' aif-input-error' : ''; ?>" id="address-level5"
 					type="text"
-					value="<?php echo esc_attr($sf_user->Adresse_Ligne_5__c); ?>" />
+					value="<?php echo esc_attr($sf_user->Adresse_Ligne_5__c); ?>"<?php $print_field_error_attributes('Adresse_Ligne_5__c'); ?> />
+				<?php $print_field_error('Adresse_Ligne_5__c'); ?>
 				<label for="postal-code">Code Postal (obligatoire)</label>
-				<input placeholder="Code Postal" autocomplete="postal-code" name="Code_Postal__c" class="aif-input"
+				<input placeholder="Code Postal" autocomplete="postal-code" name="Code_Postal__c" class="aif-input<?php echo isset($field_errors['Code_Postal__c']) ? ' aif-input-error' : ''; ?>"
 					id="postal-code" type="text"
-					value="<?php echo esc_attr($sf_user->Code_Postal__c); ?>" />
+					value="<?php echo esc_attr($sf_user->Code_Postal__c); ?>"<?php $print_field_error_attributes('Code_Postal__c'); ?> />
+				<?php $print_field_error('Code_Postal__c'); ?>
 				<label for="city">Ville (obligatoire)</label>
-				<input placeholder="Ville" autocomplete="address-level3" name="Ville__c" class="aif-input" id="city" type="text" value="<?php echo esc_attr($sf_user->Ville__c); ?>" />
+				<input placeholder="Ville" autocomplete="address-level3" name="Ville__c" class="aif-input<?php echo isset($field_errors['Ville__c']) ? ' aif-input-error' : ''; ?>" id="city" type="text" value="<?php echo esc_attr($sf_user->Ville__c); ?>"<?php $print_field_error_attributes('Ville__c'); ?> />
+				<?php $print_field_error('Ville__c'); ?>
 
 				<div class="aif-dropdown__container">
 					<label for="select">Pays</label>
@@ -235,9 +284,10 @@ aif_include_partial('info-message', [
 				</div>
 
 				<label for="tel">N° de téléphone portable</label>
-				<input placeholder="06 00 00 00 00" autocomplete="tel" name="MobilePhone" class="aif-input" id="tel"
-					type="text" value="<?php echo esc_attr($sf_user->MobilePhone); ?>"
+				<input placeholder="06 00 00 00 00" autocomplete="tel" name="MobilePhone" class="aif-input<?php echo isset($field_errors['MobilePhone']) ? ' aif-input-error' : ''; ?>" id="tel"
+					type="text" value="<?php echo esc_attr($sf_user->MobilePhone); ?>"<?php $print_field_error_attributes('MobilePhone'); ?>
 				/>
+				<?php $print_field_error('MobilePhone'); ?>
 
 				<?php
                 if (empty($sf_user->MobilePhone)) {
@@ -248,8 +298,9 @@ aif_include_partial('info-message', [
 ?>
 
 				<label for="HomePhone">N° de téléphone domicile</label>
-				<input placeholder="01 00 00 00 00" name="HomePhone" class="aif-input" id="HomePhone" type="text"
-					value="<?php echo esc_attr($sf_user->HomePhone); ?>" />
+				<input placeholder="01 00 00 00 00" name="HomePhone" class="aif-input<?php echo isset($field_errors['HomePhone']) ? ' aif-input-error' : ''; ?>" id="HomePhone" type="text"
+					value="<?php echo esc_attr($sf_user->HomePhone); ?>"<?php $print_field_error_attributes('HomePhone'); ?> />
+				<?php $print_field_error('HomePhone'); ?>
 
 				<button class="btn aif-mt1w aif-button--full" onclick="this.form.submit(); this.disabled=true;" type="submit">Transmettre les modifications</button>
 				<button class="btn btn--dark aif-mt1w aif-button--full" type="reset">Annuler</button>
