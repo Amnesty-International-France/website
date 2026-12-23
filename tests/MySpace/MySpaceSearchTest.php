@@ -424,6 +424,19 @@ final class MySpaceSearchTest extends TestCase
         self::assertStringNotContainsString('rapport groupes', $where);
     }
 
+    public function testANumericWordIsSearchedLikeAnyOther(): void
+    {
+        foreach (['contents', 'documents'] as $group) {
+            $query = $this->query([
+                'aif_my_space_search'      => $group,
+                'aif_my_space_search_term' => 'rapport 2026',
+            ]);
+
+            self::assertStringContainsString("wp_posts.post_title LIKE '%2026%'", aif_my_space_search_where('', $query));
+            self::assertStringContainsString("wp_posts.post_title LIKE '%2026%'", aif_my_space_search_orderby('wp_posts.post_date DESC', $query));
+        }
+    }
+
     public function testContentsAreRestrictedToMonEspace(): void
     {
         $where = aif_my_space_search_where(' AND 1 = 1', $this->query([
