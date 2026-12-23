@@ -194,6 +194,8 @@ if (!function_exists('aif_my_space_search_where')) {
         if ($group === 'documents') {
             $words = [];
             foreach (aif_my_space_search_terms((string) $query->get('aif_my_space_search_term')) as $stem => $word) {
+                // PHP turns a numeric array key ("2026") into an int.
+                $stem    = (string) $stem;
                 $words[] = '(' . aif_my_space_search_match_sql("{$wpdb->posts}.post_title", $stem, $word)
                     . ' OR ' . aif_my_space_search_match_sql("{$wpdb->posts}.post_excerpt", $stem, $word) . ')';
             }
@@ -223,6 +225,7 @@ if (!function_exists('aif_my_space_search_where')) {
         // The text and excerpt of a content protected by a password stay hidden.
         $words = [];
         foreach (aif_my_space_search_terms((string) $query->get('aif_my_space_search_term')) as $stem => $word) {
+            $stem    = (string) $stem;
             $words[] = '(' . aif_my_space_search_match_sql("{$wpdb->posts}.post_title", $stem, $word)
                 . " OR ({$wpdb->posts}.post_password = '' AND ("
                 . aif_my_space_search_match_sql("{$wpdb->posts}.post_content", $stem, $word)
@@ -282,7 +285,9 @@ if (!function_exists('aif_my_space_search_terms')) {
      * itself unless it lost its plural mark ("discrimination" =>
      * "discriminations"). A word typed both ways is kept whole ("droit").
      *
-     * @return array<string,string>
+     * PHP turns a numeric root ("2026") into an int key: cast it before use.
+     *
+     * @return array<int|string,string>
      */
     function aif_my_space_search_terms(string $term): array
     {
