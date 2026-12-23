@@ -299,6 +299,20 @@ final class SalesforceMemberDataTest extends TestCase
         self::assertStringNotContainsString('private@example.test', json_encode($result->get_error_data()));
     }
 
+    public function testTooLongValueKeepsTheMaximumLengthWithoutTheValue(): void
+    {
+        $GLOBALS['__phpunit_wp_remote_response'] = $this->response(400, json_encode([[
+            'message' => 'Adresse postale: data value too large: 12 rue Privée (max length=5) (max length=38)',
+            'errorCode' => 'STRING_TOO_LONG',
+            'fields' => ['Adresse_Ligne_4__c'],
+        ]]));
+
+        $result = post_salesforce_data_donor_space('services/data/v57.0/sobjects/Contact/1', []);
+
+        self::assertSame(['Adresse_Ligne_4__c' => 38], aif_get_salesforce_too_long_fields($result));
+        self::assertStringNotContainsString('rue Priv', json_encode($result->get_error_data()));
+    }
+
     #[DataProvider('unstructuredErrorBodyProvider')]
     public function testHttpErrorWithoutSalesforceErrorListHasNoErrorCodes(string $body): void
     {

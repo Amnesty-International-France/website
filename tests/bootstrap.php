@@ -185,7 +185,7 @@ if (!function_exists('wp_unslash')) {
      */
     function wp_unslash(mixed $value): mixed
     {
-        return is_string($value) ? stripslashes($value) : $value;
+        return is_array($value) ? array_map('wp_unslash', $value) : (is_string($value) ? stripslashes($value) : $value);
     }
 }
 

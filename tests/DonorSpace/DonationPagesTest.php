@@ -23,6 +23,7 @@ final class DonationPagesTest extends TestCase
         require_once __DIR__ . '/account-verification-page-stubs.php';
         require_once __DIR__ . '/salesforce-page-stubs.php';
         require_once __DIR__ . '/html-helpers.php';
+        require_once dirname(__DIR__, 2) . '/wp-content/plugins/aif-donor-space/includes/sales-force/errors.php';
         require_once dirname(__DIR__, 2) . '/wp-content/plugins/aif-donor-space/includes/domain/tax-receipt/index.php';
         require_once dirname(__DIR__, 2) . '/wp-content/plugins/aif-donor-space/includes/domain/bank/iban-request.php';
         $GLOBALS['wpdb'] = new IbanLockWpdb();
@@ -34,7 +35,7 @@ final class DonationPagesTest extends TestCase
             }
             function get_salesforce_user_data(string $id): object
             {
-                return (object) (['Id' => $id, 'Identifiant_contact__c' => '123456'] + array_fill_keys([
+                return (object) (($GLOBALS['__phpunit_salesforce_contact'] ?? []) + ['Id' => $id, 'Identifiant_contact__c' => '123456'] + array_fill_keys([
                     'Salutation', 'FirstName', 'LastName', 'Adresse_Ligne_3__c', 'Adresse_Ligne_4__c', 'Adresse_Ligne_5__c',
                     'Code_Postal__c', 'Ville__c', 'Pays__c', 'HomePhone', 'MobilePhone',
                 ], ''));
@@ -52,6 +53,16 @@ final class DonationPagesTest extends TestCase
                 $GLOBALS['__phpunit_iban_requests'][] = $iban;
 
                 return $GLOBALS['__phpunit_iban_request_response'] ?? (object) ['success' => true];
+            }
+            function patch_salesforce_user_data(array $data, string $id): bool|WP_Error
+            {
+                $GLOBALS['__phpunit_contact_patches'][] = $data;
+
+                return $GLOBALS['__phpunit_contact_patch_response'] ?? true;
+            }
+            function aif_salesforce_service_unavailable(WP_Error $error): never
+            {
+                throw new RuntimeException('Service temporairement indisponible');
             }
             function wp_nonce_field(string $action, string $name): void
             {
@@ -120,6 +131,59 @@ final class DonationPagesTest extends TestCase
         $hrefs = link_hrefs($this->render('page-mes-informations-personnelles.php'));
 
         self::assertContains($contact . '?subject=Modifier%20mon%20e-mail', $hrefs);
+    }
+
+    public function testPersonalInformationIsSentWithoutTheSlashesAddedByWordPress(): void
+    {
+        $this->postPersonalInformation(['Adresse_Ligne_4__c' => "3 rue de l\\'Église"]);
+
+        $xpath = $this->render('page-mes-informations-personnelles.php');
+
+        self::assertSame("3 rue de l'Église", $GLOBALS['__phpunit_contact_patches'][0]['Adresse_Ligne_4__c']);
+        self::assertStringContainsString('a bien été prise en compte', $xpath->document->textContent);
+    }
+
+    public static function maximumLengths(): iterable
+    {
+        yield 'given by Salesforce' => [['max_length' => 38], 'Ce champ est trop long : 38 caractères maximum.'];
+        yield 'unknown' => [[], 'Ce champ est trop long. Raccourcissez-le et réessayez.'];
+    }
+
+    #[DataProvider('maximumLengths')]
+    public function testPersonalInformationKeepsTheInputWhenAFieldIsTooLong(array $maxLength, string $message): void
+    {
+        $GLOBALS['__phpunit_salesforce_contact'] = ['Adresse_Ligne_4__c' => '1 rue Courte', 'Ville__c' => 'Paris'];
+        $GLOBALS['__phpunit_contact_patch_response'] = self::contactError(['error_code' => 'STRING_TOO_LONG', 'fields' => ['Adresse_Ligne_4__c']] + $maxLength);
+        $this->postPersonalInformation(['Adresse_Ligne_4__c' => "Résidence de l\\'Église, 1234 avenue du Général de Gaulle", 'Ville__c' => 'Lyon']);
+
+        $xpath = $this->render('page-mes-informations-personnelles.php');
+        $address = $xpath->query('//input[@id="street-address"]')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $address);
+        self::assertSame("Résidence de l'Église, 1234 avenue du Général de Gaulle", $address->getAttribute('value'));
+        self::assertSame('true', $address->getAttribute('aria-invalid'));
+        self::assertSame('Lyon', $xpath->query('//input[@id="city"]/@value')->item(0)?->nodeValue);
+        self::assertSame(1, $xpath->query('//input[@aria-invalid]')->length);
+        self::assertStringContainsString($message, $xpath->document->textContent);
+        self::assertStringNotContainsString('a bien été prise en compte', $xpath->document->textContent);
+    }
+
+    public static function otherContactErrors(): iterable
+    {
+        yield 'another reason' => [[['error_code' => 'INVALID_EMAIL_ADDRESS', 'fields' => ['Email']]]];
+        yield 'too long, and another reason' => [[['error_code' => 'STRING_TOO_LONG', 'fields' => ['Ville__c']], ['error_code' => 'UNABLE_TO_LOCK_ROW', 'fields' => []]]];
+        yield 'a field without a visible input' => [[['error_code' => 'STRING_TOO_LONG', 'fields' => ['Pays__c']]]];
+        yield 'no detail' => [[]];
+    }
+
+    #[DataProvider('otherContactErrors')]
+    public function testPersonalInformationIsUnavailableForAnyOtherSalesforceError(array $errors): void
+    {
+        $GLOBALS['__phpunit_contact_patch_response'] = self::contactError(...$errors);
+        $this->postPersonalInformation([]);
+
+        $this->expectExceptionMessage('Service temporairement indisponible');
+        $this->render('page-mes-informations-personnelles.php');
     }
 
     public function testBankDetailsLinksKeepTheWholeRequestsUrl(): void
@@ -283,6 +347,19 @@ final class DonationPagesTest extends TestCase
         $xpath = $this->render('page-modification-coordonnees-bancaire.php');
 
         self::assertStringNotContainsString('Votre demande de modification a bien été prise en compte', $xpath->document->textContent);
+    }
+
+    /** @param array<string, string> $fields */
+    private function postPersonalInformation(array $fields): void
+    {
+        $GLOBALS['__phpunit_valid_nonces'] = ['info-nonce'];
+        $_SERVER['REQUEST_METHOD'] = 'POST';
+        $_POST = ['personal_info_nonce' => 'info-nonce'] + $fields;
+    }
+
+    private static function contactError(array ...$errors): WP_Error
+    {
+        return new WP_Error('salesforce_http_error', 'La requête Salesforce a échoué.', [] === $errors ? [] : ['salesforce_errors' => $errors]);
     }
 
     private function postIban(string $iban): void
