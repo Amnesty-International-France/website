@@ -313,8 +313,12 @@ the petition's default code.
   without a code uses it, even from another tab. Landing on the tunnel page with a code
   in the URL keeps it too, as the tunnel page is not cached.
 - **Elsewhere**: outside the CLH path, a petition only sends the code of its own page URL,
-  and donation links keep their own code. Keeping the code across the whole site,
-  donation links included, is AIF-425, planned for early 2027.
+  even when a code was received earlier on another page.
+- **Donation links (AIF-425)**: they follow a wider rule, on the whole site, CLH pages
+  included. A well-formed code received on any page is kept under a separate
+  `sessionStorage` key (`aif_reserved_originecode`) and replaces the code of every link to
+  `soutenir.amnesty.fr`, including the page's and the tunnel's own codes, until the tab is
+  closed. Without such a code, each link keeps its own. Petitions never read this key.
 
 ## Testing the page
 

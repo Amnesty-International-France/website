@@ -1,14 +1,20 @@
 /**
  * Origin code of the incoming link (emailing, social networks...): `reserved_originecode`,
- * or its alias `code_origine`, in the URL of a page.
+ * or its alias `code_origine`, in the URL of a page. A well-formed code is kept in the tab
+ * (sessionStorage), and a new one replaces it. Donations and petitions follow different rules,
+ * hence two separate keys:
  *
- * Along the CLH path only (campaign page, campaign petitions, tunnel: pages with the
- * `is-clh-page` body class), the code is kept in the tab (sessionStorage) from the page the
- * visitor lands on, so that a CLH petition signed later is attributed to the incoming link.
- * A new code in the URL of a CLH page replaces the kept one. Elsewhere on the site, a petition
- * only sends the code of its own page URL (keeping it site-wide waits for AIF-425, in 2027).
+ * - Donations (AIF-425): the code received on any page of the site replaces the code of every
+ *   link to the donation site, until the tab is closed.
+ * - Petitions (AIF-450): along the CLH path only (campaign page, campaign petitions, tunnel:
+ *   pages with the `is-clh-page` body class), the code received on a CLH page is sent with a
+ *   CLH petition signed later. Elsewhere, a petition only sends the code of its own page URL.
  */
 export const ORIGIN_CODE_STORAGE_KEY = 'aif_clh_origin_code';
+export const DONATION_CODE_STORAGE_KEY = 'aif_reserved_originecode';
+
+const DONATION_HOST = 'soutenir.amnesty.fr';
+const DONATION_PARAM = 'reserved_originecode';
 
 // Added by aif_clh_body_class() on the server.
 const CLH_PAGE_CLASS = 'is-clh-page';
@@ -33,33 +39,36 @@ export const readOriginCodeFromUrl = () => {
   return URL_PARAMS.map((name) => params.get(name)?.trim()).find(Boolean) ?? null;
 };
 
-const readKeptOriginCode = () => {
+const readKeptCode = (storageKey) => {
   try {
-    const value = window.sessionStorage.getItem(ORIGIN_CODE_STORAGE_KEY);
+    const value = window.sessionStorage.getItem(storageKey);
     return isValidCode(value) ? value : null;
   } catch {
     return null;
   }
 };
 
+const keepCode = (storageKey, code) => {
+  try {
+    window.sessionStorage.setItem(storageKey, code);
+  } catch {
+    // Storage unavailable (blocked, quota): the code still applies to its own page.
+  }
+};
+
 /**
- * On a CLH page, keeps the origin code of the current page URL for the rest of the CLH path.
- * Malformed codes are not kept.
+ * Keeps the origin code of the current page URL for the donation links and, on a CLH page, for
+ * the petitions of the CLH path. Malformed codes are not kept.
  */
 export const keepOriginCodeFromUrl = () => {
-  if (!isClhPage()) {
-    return;
-  }
-
   const code = readOriginCodeFromUrl();
   if (!isValidCode(code)) {
     return;
   }
 
-  try {
-    window.sessionStorage.setItem(ORIGIN_CODE_STORAGE_KEY, code);
-  } catch {
-    // Storage unavailable (blocked, quota): the code still applies to its own page.
+  keepCode(DONATION_CODE_STORAGE_KEY, code);
+  if (isClhPage()) {
+    keepCode(ORIGIN_CODE_STORAGE_KEY, code);
   }
 };
 
@@ -69,4 +78,61 @@ export const keepOriginCodeFromUrl = () => {
  * code applies).
  */
 export const getOriginCode = () =>
-  readOriginCodeFromUrl() ?? (isClhPage() ? readKeptOriginCode() : null);
+  readOriginCodeFromUrl() ?? (isClhPage() ? readKeptCode(ORIGIN_CODE_STORAGE_KEY) : null);
+
+// The kept code is the latest one received; the page URL only serves without storage.
+const getDonationCode = () => {
+  const keptCode = readKeptCode(DONATION_CODE_STORAGE_KEY);
+  if (keptCode) {
+    return keptCode;
+  }
+
+  const code = readOriginCodeFromUrl();
+  return isValidCode(code) ? code : null;
+};
+
+const applyCodeToLink = (link, code) => {
+  let url;
+  try {
+    url = new URL(link.href);
+  } catch {
+    return;
+  }
+
+  if (url.hostname !== DONATION_HOST || url.searchParams.get(DONATION_PARAM) === code) {
+    return;
+  }
+
+  url.searchParams.set(DONATION_PARAM, code);
+  link.setAttribute('href', url.toString());
+};
+
+/**
+ * Puts the kept origin code on every link to the donation site. Without any code, each link
+ * keeps its own.
+ *
+ * @returns {() => void} removes the listeners
+ */
+export const applyOriginCodeToDonationLinks = () => {
+  const code = getDonationCode();
+  if (code) {
+    document.querySelectorAll('a[href]').forEach((link) => applyCodeToLink(link, code));
+  }
+
+  // Applied again just before a link is followed, for the links added after the page load (exit
+  // popin) and the pages restored from the back-forward cache after a new code was received.
+  const onLinkActivation = (event) => {
+    const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
+    const currentCode = link && getDonationCode();
+    if (currentCode) {
+      applyCodeToLink(link, currentCode);
+    }
+  };
+
+  const events = ['click', 'auxclick', 'contextmenu'];
+  events.forEach((type) => document.addEventListener(type, onLinkActivation, true));
+
+  return () => {
+    events.forEach((type) => document.removeEventListener(type, onLinkActivation, true));
+  };
+};
